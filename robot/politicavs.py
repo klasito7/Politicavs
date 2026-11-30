@@ -257,7 +257,13 @@ def cargar_votaciones(personas):
         return idx[k]
 
     actas = []
+    raros = {}
+    muestras = set()
     for c, x in actas_raw:
+        if c not in muestras and (x.get("votos") or []):
+            muestras.add(c)
+            log(f"Muestra voto {c}:", json.dumps(x["votos"][0], ensure_ascii=False)[:300],
+                "| claves acta:", ",".join(list(x.keys())[:25]))
         f = fecha_iso(pick(x, "fecha", "fechaVotacion", "date"))
         if not f or f < DESDE_VOTOS:
             continue
@@ -269,7 +275,11 @@ def cargar_votaciones(personas):
             if not nom:
                 continue
             i = indice(c, nom, pick(v, "bloque", "partido"), pick(v, "provincia", "distrito"))
-            grupos[codigo_voto(pick(v, "voto", "sentido", "votoDescripcion", "resultado"))].append(i)
+            crudo = pick(v, "voto", "sentido", "votoDescripcion", "resultado")
+            cod = codigo_voto(crudo)
+            if cod == "?":
+                raros[str(crudo)] = raros.get(str(crudo), 0) + 1
+            grupos[cod].append(i)
         cnt = {k: len(v) for k, v in grupos.items()}
         actas.append({
             "id": f"{c}{aid}", "c": c, "f": f,
@@ -303,6 +313,8 @@ def cargar_votaciones(personas):
                 a = dict(a, v=v2)
                 actas.append(a)
 
+    if raros:
+        log("Votos sin reconocer:", json.dumps(sorted(raros.items(), key=lambda kv: -kv[1])[:10], ensure_ascii=False))
     actas.sort(key=lambda a: (a["f"], a["id"]), reverse=True)
     if not actas and previo.get("actas"):
         log("Sin actas nuevas: se conserva el archivo anterior")
@@ -395,7 +407,7 @@ def cargar_noticias(personas, funcionarios):
         for it in items:
             it["j"] = señal_judicial(it["t"])
             viejos[it["u"]] = {**viejos.get(it["u"], {}), **it}
-        merged = sorted(viejos.values(), key=lambda x: x.get("f", ""), reverse=True)[:25]
+        merged = sorted(viejos.values(), key=lambda x: x.get("f", ""), reverse=True)[:12]
         por[p["id"]] = merged
         time.sleep(PAUSA)
     portada = previo.get("portada", [])
