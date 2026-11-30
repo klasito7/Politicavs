@@ -19,6 +19,8 @@ jobs:
           python-version: "3.12"
       - name: Correr robot
         run: python robot/politicavs.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Guardar datos
         run: |
           git config user.name "robot-politicavs"

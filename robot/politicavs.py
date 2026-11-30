@@ -322,6 +322,99 @@ def cargar_votaciones(personas):
     return {"actualizado": AHORA, "desde": DESDE_VOTOS, "leg": leg, "actas": actas}
 
 
+# ---------------------------------------------------------------- resúmenes
+CORTE = re.compile(r"\b(DICT\.|DICTAMEN DE (MAY|MIN)|VOT\.?\s*EN\s*(GRAL|GENERAL|PART)|VOTACI[OÓ]N EN|T[IÍ]TULO\s+[IVXL\d]|CAP[IÍ]TULO|CAP\.\s|ART[IÍ]CULOS?\b|ARTS?\.|EN GENERAL|EN PARTICULAR|O\.?\s?D\.?\s?\d|CD-\d|PE-\d|S-\d)", re.I)
+PROC = re.compile(r"apartamiento|mocion|habilitacion|cuestion de privilegio|reconsideracion|levantamiento|homenaje|acta de la sesion|plan de labor|sobre tablas|modificacion propuesta|^od de acuerdos|acuerdos? para designacion", re.I)
+
+
+def tema(a):
+    """Tema del proyecto votado (sin 'O.D. 123 -' ni 'VOT. EN GRAL.')."""
+    t = a.get("t", "") or ""
+    base = t
+    if a.get("c") == "S" and re.match(r"\s*O\.?\s*D\.?\s*\d", t) and a.get("p"):
+        base = a["p"]
+    base = re.sub(r"^\s*(O\.?\s*D\.?\s*[\d/]+\s*(,|y|Y)?\s*)+[-–:.]?\s*", "", base)
+    m = CORTE.search(base)
+    if m and m.start() > 8:
+        base = base[: m.start()]
+    return re.sub(r"[\s.,;:-]+$", "", re.sub(r"\s+", " ", base)).strip()
+
+
+def clave_tema(a):
+    t = tema(a)
+    if len(t) < 5 or PROC.search(norm(a.get("t", ""))) or PROC.search(norm(t)):
+        return ""
+    return norm(t)[:120]
+
+
+MODELOS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
+
+
+def prompt_resumen(a):
+    return (
+        "Explicá en 2 o 3 oraciones, en castellano rioplatense simple y de forma neutral (sin opinar ni calificar), "
+        "de qué se trata este proyecto que votó el Congreso argentino: qué propone o cambia y a quién afecta. "
+        "Buscá en la web para no inventar. Si no encontrás información confiable, respondé solo: SIN_DATOS.\n"
+        f"Cámara: {'Diputados' if a['c'] == 'D' else 'Senado'}. Fecha de la votación: {a['f']}.\n"
+        f"Título del acta: {a['t']}\nProyecto: {a.get('p', '')}\nDescripción: {a.get('d', '')}")
+
+
+def gemini(texto, clave_api):
+    ult = None
+    for modelo in MODELOS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={clave_api}"
+        body = json.dumps({"contents": [{"parts": [{"text": texto}]}], "tools": [{"google_search": {}}],
+                           "generationConfig": {"temperature": 0.2, "maxOutputTokens": 400}}).encode()
+        try:
+            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                j = json.loads(r.read().decode())
+            cand = (j.get("candidates") or [{}])[0]
+            txt = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", [])).strip()
+            fuentes = []
+            for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks", []) or []:
+                w = ch.get("web") or {}
+                if w.get("uri"):
+                    fuentes.append({"u": w["uri"], "t": w.get("title", "")})
+            return txt, fuentes[:4], modelo
+        except Exception as e:  # noqa: BLE001
+            ult = e
+            if "429" in str(e) or "404" in str(e) or "503" in str(e):
+                continue
+            break
+    raise RuntimeError(str(ult))
+
+
+def cargar_resumenes(votos):
+    res = leer("resumenes.json", {"items": {}})
+    items = res.get("items", {})
+    clave_api = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not clave_api:
+        log("Resúmenes: falta el secreto GEMINI_API_KEY, se saltean")
+        return res
+    hechos, errores = 0, 0
+    tope = int(os.environ.get("POLITICAVS_RESUMENES", "30"))
+    for a in votos.get("actas", []):
+        k = clave_tema(a)
+        if not k or k in items:
+            continue
+        if hechos >= tope or errores >= 3:
+            break
+        try:
+            txt, fuentes, modelo = gemini(prompt_resumen(a), clave_api)
+            if "SIN_DATOS" in txt or len(txt) < 20:
+                items[k] = {"t": "", "sin": True, "d": HOY.isoformat()}
+            else:
+                items[k] = {"t": txt[:700], "fu": fuentes, "m": modelo, "d": HOY.isoformat(), "tema": tema(a)}
+            hechos += 1
+            time.sleep(4)
+        except Exception as e:  # noqa: BLE001
+            errores += 1
+            log("Resumen ERROR:", str(e)[:200])
+    log("Resúmenes nuevos:", hechos, "total:", len(items))
+    return {"actualizado": AHORA, "items": items}
+
+
 # ---------------------------------------------------------------- noticias
 JUDICIAL = [
     ("condena", re.compile(r"\bcondena(do|da|dos|das|ron)?\b|\bcondeno\b|condena firme")),
@@ -466,6 +559,8 @@ def main():
     votos = cargar_votaciones(personas)
     escribir("votaciones.json", votos)
     log("Actas guardadas:", len(votos.get("actas", [])), "legisladores con votos:", len(votos.get("leg", [])))
+
+    escribir("resumenes.json", cargar_resumenes(votos))
 
     noticias_prev = leer("noticias.json", {"por": {}})
     if os.environ.get("POLITICAVS_SIN_NOTICIAS") == "1":

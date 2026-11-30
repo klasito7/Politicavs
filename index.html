@@ -143,12 +143,12 @@ async function cargar(nombre, defecto){
 }
 async function init(){
   $("#main").innerHTML = '<div class="empty">Cargando datos…</div>';
-  const [leg, fun, vot, not, nov, cau, est] = await Promise.all([
+  const [leg, fun, vot, not, nov, cau, est, res] = await Promise.all([
     cargar("legisladores.json",{lista:[]}), cargar("funcionarios.json",{lista:[]}),
     cargar("votaciones.json",{leg:[],actas:[]}), cargar("noticias.json",{por:{},portada:[]}),
-    cargar("novedades.json",{items:[]}), cargar("causas.json",{lista:[]}), cargar("estado.json",{})
+    cargar("novedades.json",{items:[]}), cargar("causas.json",{lista:[]}), cargar("estado.json",{}), cargar("resumenes.json",{items:{}})
   ]);
-  D.leg = leg.lista||[]; D.fun = fun.lista||[]; D.vot = vot; D.not = not; D.nov = nov; D.estado = est;
+  D.leg = leg.lista||[]; D.fun = fun.lista||[]; D.vot = vot; D.not = not; D.nov = nov; D.estado = est; D.res = Object.assign({}, res.items||{}, LS.get("resLocales",{}));
   D.causas = (cau.lista||[]).concat(LS.get("causasLocales", []).map(c=>({...c, local:true})));
   D.funLocal = LS.get("funLocales", null);
   if(D.funLocal) D.fun = D.funLocal;
@@ -187,6 +187,38 @@ function armar(){
     else if(!l.act) P[pid] = { id:pid, k: l.c==="D"?"diputado":"senador", ex:true, nombre: invertir(l.n), ap:l.n.split(",")[0], no:(l.n.split(",")[1]||"").trim(), bl:l.bl, pr:l.pr, c:l.c, cargo:(l.c==="D"?"Ex diputado/a":"Ex senador/a")+" (votó en el período cargado)", vi:l.i };
   }
 }
+/* ----- de qué se trata cada votación ----- */
+const normK = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9, ]/g," ").replace(/\s+/g," ").trim();
+const CORTE = /\b(DICT\.|DICTAMEN DE (MAY|MIN)|VOT\.?\s*EN\s*(GRAL|GENERAL|PART)|VOTACI[OÓ]N EN|T[IÍ]TULO\s+[IVXL\d]|CAP[IÍ]TULO|CAP\.\s|ART[IÍ]CULOS?\b|ARTS?\.|EN GENERAL|EN PARTICULAR|O\.?\s?D\.?\s?\d|CD-\d|PE-\d|S-\d)/i;
+const PROC = /apartamiento|mocion|habilitacion|cuestion de privilegio|reconsideracion|levantamiento|homenaje|acta de la sesion|plan de labor|sobre tablas|modificacion propuesta|^od de acuerdos|acuerdos? para designacion/i;
+function tema(a){
+  const t = a.t||""; let base = t;
+  if(a.c==="S" && /^\s*O\.?\s*D\.?\s*\d/i.test(t) && a.p) base = a.p;
+  base = base.replace(/^\s*(O\.?\s*D\.?\s*[\d/]+\s*(,|y|Y)?\s*)+[-–:.]?\s*/i, "");
+  const m = CORTE.exec(base); if(m && m.index>8) base = base.slice(0, m.index);
+  return base.replace(/\s+/g," ").replace(/[\s.,;:-]+$/,"").trim();
+}
+function claveTema(a){ const t = tema(a); if(t.length<5 || PROC.test(normK(a.t)) || PROC.test(normK(t))) return ""; return normK(t).slice(0,120); }
+const GLOS = [
+  [/apartamiento de reglamento/i, "Apartamiento de reglamento: pedido para tratar en la sesión un tema que no estaba previsto. Necesita 3/4 de los votos, por eso casi siempre se rechaza aunque gane el sí."],
+  [/emplazamiento/i, "Moción de emplazamiento: obliga a una o más comisiones a reunirse en una fecha fija para dictaminar un proyecto."],
+  [/preferencia/i, "Moción de preferencia: pide que un proyecto se trate con prioridad en una próxima sesión."],
+  [/habilitaci[oó]n|sobre tablas/i, "Tratamiento sobre tablas: votar un proyecto sin dictamen de comisión. Primero se habilita con 2/3 de los votos."],
+  [/cuesti[oó]n de privilegio/i, "Cuestión de privilegio: planteo de un legislador que siente afectados sus fueros o los de la Cámara."],
+  [/reconsideraci[oó]n/i, "Reconsideración: pedido para volver a votar algo ya resuelto en la misma sesión."],
+  [/insistencia/i, "Insistencia: una cámara vuelve a votar su versión de una ley cuando la otra la cambió o cuando hubo veto."],
+  [/modificaci[oó]n propuesta/i, "Modificación propuesta: un legislador pide cambiar el texto de un artículo o capítulo antes de votarlo."],
+  [/veto/i, "Veto: el Presidente rechazó la ley; el Congreso puede insistir con 2/3 en las dos cámaras."],
+  [/en gral\.? y part|en general y en particular/i, "Votación en general y en particular: se aprueba el proyecto entero de una sola vez."],
+  [/en gral\.?(?!\s*y\s*part)|en general(?! y en particular)/i, "Votación en general: se vota la idea del proyecto en su conjunto; después se votan los artículos."],
+  [/art[ií]culo|cap[ií]tulo|t[ií]tulo\s+[ivxl\d]|en particular|\bart\./i, "Votación en particular: se vota una parte del proyecto (artículo, capítulo o título)."],
+  [/dict\.? de may/i, "Dictamen de mayoría: el texto que firmó la mayoría de la comisión."],
+  [/dict\.? de min/i, "Dictamen de minoría: texto alternativo que firmó una parte de la comisión."],
+  [/o\.?\s?d\.?\s?\d/i, "O.D. (Orden del Día): proyecto que ya tiene dictamen de comisión."],
+  [/pliego|acuerdo para designa/i, "Pliego / acuerdo: el Senado aprueba o rechaza a quien el Presidente propone para un cargo (jueces, embajadores, militares)."],
+];
+const glosario = a => GLOS.filter(([rx])=>rx.test(a.t+" "+(a.d||""))).map(([,t])=>t);
+function resumenDe(a){ const k = claveTema(a); return k? D.res[k] : null; }
 function invertir(n){ const p=String(n||"").split(","); return p.length>1? (p[1].trim()+" "+p[0].trim()) : n; }
 
 /* colores neutros por bloque (no son colores partidarios) */
@@ -264,7 +296,7 @@ function todasSenales(){
 function itemActa(a){
   return `<div class="item" onclick="location.hash='a/${a.id}'" style="cursor:pointer">
     <div class="grow"><div class="small muted">${CAM[a.c]} · ${fecha(a.f)} ${resultadoChip(a.r)}</div>
-    <div style="font-family:var(--serif);font-size:15.5px;line-height:1.3">${esc(a.t)}</div>${a.d&&a.t.length<40?`<div class="small muted" style="margin-top:2px">${esc(a.d.length>160?a.d.slice(0,160)+"…":a.d)}</div>`:""}${barra(a)}</div></div>`;
+    <div style="font-family:var(--serif);font-size:15.5px;line-height:1.3">${esc(a.t)}</div>${(()=>{ const r=resumenDe(a); if(r&&r.t) return `<div class="small muted" style="margin-top:3px">💡 ${esc(r.t.length>150?r.t.slice(0,150)+"…":r.t)}</div>`; const tm=tema(a); return a.c==="S"&&tm&&tm!==a.t?`<div class="small muted" style="margin-top:2px">${esc(tm)}</div>`:""; })()}${barra(a)}</div></div>`;
 }
 
 /* ---------------- POLÍTICOS ---------------- */
@@ -446,7 +478,7 @@ function vVotaciones(){
     <div id="acnt" class="tiny" style="margin:10px 2px 0"></div><div class="card list" id="alist"></div>`;
   const pintar = ()=>{
     const q = norm(FV.q);
-    const l = (D.vot.actas||[]).filter(a=>(!FV.c||a.c===FV.c) && (!FV.ley || /^o\.?\s?d\.?|orden del dia/i.test(a.t)) && (!q||norm(a.t+" "+a.p+" "+a.d).includes(q)));
+    const l = (D.vot.actas||[]).filter(a=>(!FV.c||a.c===FV.c) && (!FV.ley || /^o\.?\s?d\.?|orden del dia/i.test(a.t)) && (!q||norm(a.t+" "+a.p+" "+a.d+" "+((resumenDe(a)||{}).t||"")).includes(q)));
     $("#acnt").textContent = l.length+" votaciones desde "+fecha(D.vot.desde||"");
     $("#alist").innerHTML = l.slice(0,150).map(itemActa).join("") || '<div class="empty">'+((D.vot.actas||[]).length?"Nada con esa búsqueda.":"Las votaciones aparecen cuando corre el robot.")+'</div>';
   };
@@ -464,6 +496,7 @@ function abrirActa(id){
     <h1 style="font-size:21px;line-height:1.25;margin-top:6px">${esc(a.t)}</h1>
     ${a.d?`<div class="small muted" style="margin-top:6px">${esc(a.d)}</div>`:""}
     ${a.p?`<div class="small" style="margin-top:4px">Expediente / proyecto: ${esc(a.p)}</div>`:""}
+    <div class="card"><b>💡 ¿De qué se trata?</b><div id="expl" style="margin-top:6px"></div></div>
     <div class="card">${barra(a)}</div>
     <h3 style="margin:14px 2px 6px">Por bloque</h3>
     <div class="card" style="overflow-x:auto"><table class="bl"><tr><th>Bloque</th><th style="color:var(--a)">Sí</th><th style="color:var(--n)">No</th><th style="color:var(--b)">Abst</th><th>Aus</th></tr>
@@ -473,6 +506,7 @@ function abrirActa(id){
     <input id="nq" placeholder="Buscar nombre, bloque o provincia…">
     <div class="card list" id="nlist"></div>
     <div class="small" style="text-align:center"><a href="${esc(a.u)}" target="_blank" rel="noopener">Ver el acta en la fuente ↗</a></div>`, 2);
+  pintarExpl(a, pg.querySelector("#expl"));
   let fc = "";
   const pintar = ()=>{
     const q = norm(pg.querySelector("#nq").value), out=[];
@@ -483,6 +517,44 @@ function abrirActa(id){
   pg.querySelector("#vf").onclick = e=>{ const b=e.target.closest("button"); if(!b) return; fc=b.dataset.c; pg.querySelectorAll("#vf button").forEach(x=>x.classList.toggle("on",x===b)); pintar(); };
   pg.querySelector("#nq").oninput = pintar;
   pintar();
+}
+
+function pintarExpl(a, el){
+  const k = claveTema(a), r = k? D.res[k] : null, tm = tema(a), g = glosario(a);
+  const q = encodeURIComponent((a.c==="D"?"Diputados ":"Senado ")+tm+" proyecto de ley");
+  let h = "";
+  if(r && r.t) h += `<div style="font-family:var(--serif);font-size:15.5px;line-height:1.4">${esc(r.t)}</div>
+    <div class="tiny" style="margin-top:6px">Resumen hecho con IA (Gemini con búsqueda web)${r.d?" el "+fecha(r.d):""}. Puede tener errores: revisá las fuentes.${(r.fu||[]).length?"<br>Fuentes: "+r.fu.map((f,i)=>`<a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.t||("fuente "+(i+1)))}</a>`).join(" · "):""}</div>`;
+  else if(k) h += `<div class="small muted">${r&&r.sin?"La IA no encontró información confiable sobre este proyecto.":"Todavía no hay resumen de este proyecto"+(tm?` (“${esc(tm)}”)`:"")+"."}</div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm" id="bexp">✨ Explicar con IA</button><a class="btn sec sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}">Buscar en Google</a></div>`;
+  else h += `<div class="small muted">Es una votación de procedimiento, no una ley.</div>`;
+  if(g.length) h += `<div style="margin-top:10px">${g.map(t=>`<div class="small" style="margin-top:4px">📘 ${esc(t)}</div>`).join("")}</div>`;
+  el.innerHTML = h;
+  const b = el.querySelector("#bexp"); if(b) b.onclick = ()=>explicarIA(a, el, b);
+}
+const MODELOS = ["gemini-flash-latest","gemini-2.5-flash","gemini-flash-lite-latest","gemini-2.5-flash-lite"];
+async function explicarIA(a, el, btn){
+  const key = LS.get("gemkey","");
+  if(!key){ toast("Primero poné tu clave de Gemini en ⚙ (es gratis)"); return; }
+  btn.disabled = true; btn.textContent = "Buscando…";
+  const prompt = "Explicá en 2 o 3 oraciones, en castellano rioplatense simple y de forma neutral (sin opinar ni calificar), de qué se trata este proyecto que votó el Congreso argentino: qué propone o cambia y a quién afecta. Buscá en la web para no inventar. Si no encontrás información confiable, respondé solo: SIN_DATOS.\n"
+    + `Cámara: ${CAM[a.c]}. Fecha de la votación: ${a.f}.\nTítulo del acta: ${a.t}\nProyecto: ${a.p||""}\nDescripción: ${a.d||""}`;
+  let ult = "";
+  for(const m of MODELOS){
+    try{
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({contents:[{parts:[{text:prompt}]}], tools:[{google_search:{}}], generationConfig:{temperature:0.2, maxOutputTokens:400}})});
+      if(!r.ok){ ult = r.status+""; if([429,404,503].includes(r.status)) continue; throw new Error(ult); }
+      const j = await r.json(); const c = (j.candidates||[])[0]||{};
+      const txt = ((c.content||{}).parts||[]).map(p=>p.text||"").join("").trim();
+      const fu = (((c.groundingMetadata||{}).groundingChunks)||[]).map(x=>x.web).filter(w=>w&&w.uri).slice(0,4).map(w=>({u:w.uri,t:w.title||""}));
+      const item = (/SIN_DATOS/.test(txt)||txt.length<20)? {t:"",sin:true,d:new Date().toISOString().slice(0,10)} : {t:txt.slice(0,700), fu, m, d:new Date().toISOString().slice(0,10), tema: tema(a)};
+      const k = claveTema(a); D.res[k] = item;
+      const loc = LS.get("resLocales",{}); loc[k]=item; LS.set("resLocales",loc);
+      if(GH.token()){ try{ await GH.editar("data/resumenes.json", d=>({...d, items:{...(d.items||{}), [k]:item}}), "Resumen de votación desde la app"); toast("Guardado para todos ✓"); }catch(e){ toast("Quedó en este celu (no se pudo subir)"); } }
+      pintarExpl(a, el); return;
+    }catch(e){ ult = e.message; break; }
+  }
+  btn.disabled = false; btn.textContent = "✨ Explicar con IA"; toast("No se pudo: "+ult+(ult==="429"?" (sin cuota gratis por ahora)":""));
 }
 
 /* ---------------- CAUSAS ---------------- */
@@ -524,7 +596,7 @@ $("#btnBuscar").onclick = ()=>{
   inp.oninput = ()=>{
     const q = norm(inp.value); if(q.length<2){ pg.querySelector("#gres").innerHTML=""; return; }
     const ps = Object.values(P).filter(p=>norm(p.nombre+" "+(p.cargo||"")+" "+(p.bl||"")+" "+(p.pr||"")).includes(q)).slice(0,30);
-    const as = (D.vot.actas||[]).filter(a=>norm(a.t+" "+a.p).includes(q)).slice(0,20);
+    const as = (D.vot.actas||[]).filter(a=>norm(a.t+" "+a.p+" "+((resumenDe(a)||{}).t||"")).includes(q)).slice(0,20);
     pg.querySelector("#gres").innerHTML = (ps.length?`<h3 style="margin:14px 2px 4px">Políticos</h3><div class="card list">${ps.map(itemPersona).join("")}</div>`:"")+(as.length?`<h3 style="margin:14px 2px 4px">Votaciones</h3><div class="card list">${as.map(itemActa).join("")}</div>`:"")+(!ps.length&&!as.length?'<div class="empty">Sin resultados.</div>':"");
   };
   history.pushState(null,"","#buscar");
@@ -623,6 +695,8 @@ $("#btnAjustes").onclick = ()=>{
         <li>Generá y pegala acá abajo</li></ol>`}
       <input id="tk" type="password" placeholder="github_pat_…" value="${t?"••••••••":""}">
       <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm" id="tkg">Guardar y probar</button>${t?'<button class="btn sec sm" id="tkb">Desconectar</button>':""}</div></div>
+    <div class="card"><b>Clave de Gemini</b> <span class="tiny">(para “Explicar con IA”)</span><div class="small muted" style="margin:4px 0 8px">Gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Queda solo en este celu. Podés usar la misma de Hinchvs.</div>
+      <input id="gk" type="password" placeholder="AIza…" value="${LS.get("gemkey","")?"••••••••":""}"><div class="row" style="margin-top:8px"><button class="btn sm" id="gkg">Guardar</button></div></div>
     <div class="card"><b>Robot</b><div class="small muted" style="margin:4px 0 8px">Corre solo cada 3 horas. ${D.estado.actualizado?"Última vez: "+hace(D.estado.actualizado):"Todavía no corrió."}</div>
       <button class="btn sec sm" id="rob">▶ Correr el robot ahora</button> <button class="btn sec sm" id="logb">Ver registro</button><div id="logv" class="tiny" style="white-space:pre-wrap;margin-top:8px"></div></div>
     <div class="card"><button class="btn sec sm" onclick="cerrarDlg();formFun(null)">＋ Agregar funcionario o gobernador</button></div>
@@ -632,6 +706,7 @@ $("#btnAjustes").onclick = ()=>{
     LS.set("ghtoken", v);
     try{ await GH.get("data/causas.json"); toast("Conectado ✓"); cerrarDlg(); }catch(e){ LS.set("ghtoken",""); toast("La clave no anduvo: "+e.message); }
   };
+  $("#gkg").onclick = ()=>{ const v=$("#gk").value.trim(); if(!v||v.startsWith("•")) return toast("Pegá la clave"); LS.set("gemkey",v); toast("Clave de Gemini guardada ✓"); };
   if($("#tkb")) $("#tkb").onclick = ()=>{ LS.set("ghtoken",""); toast("Desconectado"); cerrarDlg(); };
   $("#rob").onclick = async ()=>{
     if(!GH.token()) return toast("Primero conectá GitHub");
