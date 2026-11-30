@@ -1,0 +1,467 @@
+#!/usr/bin/env python3
+"""Robot de Politicavs.
+
+Corre en GitHub Actions (cada 3 h). Solo usa la biblioteca estándar de Python.
+- Legisladores y votaciones nominales: API pública ArgentinaDatos
+  (https://argentinadatos.com, datos de las actas oficiales de HCDN y Senado).
+- Noticias y señales judiciales: Google Noticias (RSS), por persona, en tandas.
+Nunca borra datos buenos: si una fuente falla, deja lo que había.
+"""
+import datetime as dt
+import email.utils
+import html
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(RAIZ, "data")
+API = "https://api.argentinadatos.com/v1"
+UA = "Mozilla/5.0 (Politicavs robot; +https://github.com/klasito7/politicavs)"
+HOY = dt.date.today()
+AHORA = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+DESDE_VOTOS = os.environ.get("POLITICAVS_DESDE", "2025-01-01")
+TANDA = int(os.environ.get("POLITICAVS_TANDA", "60"))
+PAUSA = float(os.environ.get("POLITICAVS_PAUSA", "0.8"))
+LOG = []
+
+
+def log(*a):
+    s = " ".join(str(x) for x in a)
+    LOG.append(s)
+    print(s, flush=True)
+
+
+# ---------------------------------------------------------------- utilidades
+def http(url, intentos=3, timeout=40):
+    """GET con reintentos. Las pruebas reemplazan esta función."""
+    ult = None
+    for i in range(intentos):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except Exception as e:  # noqa: BLE001
+            ult = e
+            time.sleep(2 + i * 3)
+    raise RuntimeError(f"{url}: {ult}")
+
+
+def get_json(url):
+    return json.loads(http(url).decode("utf-8"))
+
+
+def leer(nombre, defecto):
+    p = os.path.join(DATA, nombre)
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return defecto
+
+
+def escribir(nombre, obj):
+    os.makedirs(DATA, exist_ok=True)
+    p = os.path.join(DATA, nombre)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, p)
+
+
+def norm(s):
+    s = unicodedata.normalize("NFD", str(s or ""))
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+    s = re.sub(r"[^a-z0-9, ]", " ", s.lower())
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def titulo_nombre(s):
+    s = str(s or "").strip()
+    if s.isupper() or s.islower():
+        s = " ".join(p.capitalize() for p in s.split())
+    return s
+
+
+def clave(apellido, nombre):
+    ap = norm(apellido).replace(",", " ").strip()
+    no = norm(nombre).replace(",", " ").split()
+    return f"{ap}|{no[0] if no else ''}"
+
+
+def separar(nombre_completo):
+    """'Apellido, Nombre' -> (apellido, nombre). Sin coma: última palabra = apellido."""
+    s = str(nombre_completo or "").strip()
+    if "," in s:
+        ap, no = s.split(",", 1)
+        return ap.strip(), no.strip()
+    partes = s.split()
+    if len(partes) >= 2:
+        return partes[-1], " ".join(partes[:-1])
+    return s, ""
+
+
+def fecha_iso(s):
+    s = str(s or "").strip()
+    if not s:
+        return ""
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", s)
+    if m:
+        return m.group(0)
+    m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
+    if m:
+        return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
+    return s[:10]
+
+
+def pick(d, *claves, defecto=""):
+    for k in claves:
+        if isinstance(d, dict) and d.get(k) not in (None, ""):
+            return d[k]
+    return defecto
+
+
+VOTO = [
+    (re.compile(r"afirm|a favor|^si$|^s$|positiv"), "A"),
+    (re.compile(r"negat|en contra|^no$|^n$"), "N"),
+    (re.compile(r"absten"), "B"),
+    (re.compile(r"ausen"), "X"),
+    (re.compile(r"presid"), "P"),
+]
+
+
+def codigo_voto(s):
+    t = norm(s)
+    for rx, c in VOTO:
+        if rx.search(t):
+            return c
+    return "?"
+
+
+# ---------------------------------------------------------------- legisladores
+def vigente(inicio, fin):
+    i, f = fecha_iso(inicio), fecha_iso(fin)
+    hoy = HOY.isoformat()
+    return (not i or i <= hoy) and (not f or f >= hoy)
+
+
+def cargar_legisladores():
+    previo = leer("legisladores.json", {"lista": []})
+    personas = {}
+    ok = {"D": False, "S": False}
+    try:
+        for d in get_json(f"{API}/diputados/diputados"):
+            pm = d.get("periodoMandato") or {}
+            if d.get("ceseFecha") or not vigente(pm.get("inicio"), pm.get("fin")):
+                continue
+            ap, no = titulo_nombre(d.get("apellido")), titulo_nombre(d.get("nombre"))
+            k = clave(ap, no)
+            personas[k] = {
+                "id": k, "c": "D", "ap": ap, "no": no,
+                "pr": titulo_nombre(d.get("provincia")), "bl": titulo_nombre(d.get("bloque")),
+                "ini": fecha_iso(pm.get("inicio")), "fin": fecha_iso(pm.get("fin")),
+                "g": d.get("genero") or "", "src": "argentinadatos", "aid": d.get("id"),
+            }
+        ok["D"] = True
+        log("Diputados vigentes:", sum(1 for p in personas.values() if p["c"] == "D"))
+    except Exception as e:  # noqa: BLE001
+        log("ERROR diputados:", e)
+    try:
+        for s in get_json(f"{API}/senado/senadores"):
+            pr = s.get("periodoReal") or s.get("periodoLegal") or {}
+            if not vigente(pr.get("inicio"), pr.get("fin")):
+                continue
+            ap, no = separar(s.get("nombre"))
+            ap, no = titulo_nombre(ap), titulo_nombre(no)
+            k = clave(ap, no)
+            personas[k] = {
+                "id": k, "c": "S", "ap": ap, "no": no,
+                "pr": titulo_nombre(s.get("provincia")),
+                "bl": titulo_nombre(s.get("bloque") or s.get("partido")),
+                "pa": titulo_nombre(s.get("partido")),
+                "ini": fecha_iso(pr.get("inicio")), "fin": fecha_iso(pr.get("fin")),
+                "src": "argentinadatos", "aid": s.get("id"),
+            }
+        ok["S"] = True
+        log("Senadores vigentes:", sum(1 for p in personas.values() if p["c"] == "S"))
+    except Exception as e:  # noqa: BLE001
+        log("ERROR senadores:", e)
+    # si una cámara falló, conservar la versión anterior de esa cámara
+    for p in previo.get("lista", []):
+        if not ok.get(p.get("c")) and p["id"] not in personas:
+            personas[p["id"]] = p
+    return personas
+
+
+# ---------------------------------------------------------------- votaciones
+def actas_de(camara, anio):
+    ruta = "diputados" if camara == "D" else "senado"
+    data = get_json(f"{API}/{ruta}/actas/{anio}")
+    if isinstance(data, dict):
+        data = data.get("actas") or data.get("data") or []
+    return data
+
+
+def cargar_votaciones(personas):
+    previo = leer("votaciones.json", {"actas": [], "leg": []})
+    anios = sorted({int(DESDE_VOTOS[:4]), HOY.year})
+    anios = list(range(anios[0], HOY.year + 1))
+    actas_raw = []
+    fallo = set()
+    for c in ("D", "S"):
+        for a in anios:
+            try:
+                lst = actas_de(c, a)
+                actas_raw += [(c, x) for x in lst]
+                log(f"Actas {c} {a}:", len(lst))
+            except Exception as e:  # noqa: BLE001
+                fallo.add((c, a))
+                log(f"ERROR actas {c} {a}:", e)
+
+    # índice de legisladores para votos (incluye a los que ya no están)
+    leg, idx = [], {}
+    por_apellido = {}
+    for p in personas.values():
+        por_apellido.setdefault((p["c"], norm(p["ap"])), []).append(p["id"])
+
+    def indice(c, nombre, bloque, provincia):
+        ap, no = separar(nombre)
+        k = clave(ap, no)
+        if k not in personas:
+            cand = por_apellido.get((c, norm(ap)), [])
+            if len(cand) == 1:
+                k = cand[0]
+        if k not in idx:
+            idx[k] = len(leg)
+            p = personas.get(k)
+            leg.append({
+                "id": k, "c": c, "n": f"{titulo_nombre(ap)}, {titulo_nombre(no)}".strip(", "),
+                "bl": titulo_nombre(bloque) or (p or {}).get("bl", ""),
+                "pr": titulo_nombre(provincia) or (p or {}).get("pr", ""),
+                "act": k in personas,
+            })
+        elif bloque and not leg[idx[k]]["bl"]:
+            leg[idx[k]]["bl"] = titulo_nombre(bloque)
+        return idx[k]
+
+    actas = []
+    for c, x in actas_raw:
+        f = fecha_iso(pick(x, "fecha", "fechaVotacion", "date"))
+        if not f or f < DESDE_VOTOS:
+            continue
+        aid = pick(x, "actaId", "id", "acta")
+        votos = pick(x, "votos", "votaciones", "detalle", defecto=[]) or []
+        grupos = {"A": [], "N": [], "B": [], "X": [], "P": [], "?": []}
+        for v in votos:
+            nom = pick(v, "nombre", "diputado", "senador", "legislador", "apellidoNombre")
+            if not nom:
+                continue
+            i = indice(c, nom, pick(v, "bloque", "partido"), pick(v, "provincia", "distrito"))
+            grupos[codigo_voto(pick(v, "voto", "sentido", "votoDescripcion", "resultado"))].append(i)
+        cnt = {k: len(v) for k, v in grupos.items()}
+        actas.append({
+            "id": f"{c}{aid}", "c": c, "f": f,
+            "t": str(pick(x, "titulo", "title", "descripcion"))[:300],
+            "d": str(pick(x, "descripcion", "proyecto"))[:400] if pick(x, "titulo") else "",
+            "p": str(pick(x, "proyecto", "expediente"))[:120],
+            "r": str(pick(x, "resultado")).strip().lower(),
+            "a": int(pick(x, "afirmativos", defecto=cnt["A"]) or 0),
+            "n": int(pick(x, "negativos", defecto=cnt["N"]) or 0),
+            "b": int(pick(x, "abstenciones", defecto=cnt["B"]) or 0),
+            "x": int(pick(x, "ausentes", defecto=cnt["X"]) or 0),
+            "q": str(pick(x, "mayoria", "quorumTipo"))[:60],
+            "v": {k: v for k, v in grupos.items() if v},
+            "u": (f"https://diputados.argentinadatos.com/actas/{aid}" if c == "D"
+                  else "https://www.senado.gob.ar/votaciones/actas"),
+        })
+
+    # Si una consulta falló, recuperar del archivo anterior las actas de ese año/cámara
+    if fallo and previo.get("actas"):
+        viejos = previo.get("leg", [])
+        nuevos_ids = {a["id"] for a in actas}
+        for a in previo["actas"]:
+            if (a["c"], int(a["f"][:4])) in fallo and a["id"] not in nuevos_ids:
+                v2 = {}
+                for cod, lst in a.get("v", {}).items():
+                    v2[cod] = []
+                    for i in lst:
+                        if i < len(viejos):
+                            o = viejos[i]
+                            v2[cod].append(indice(o["c"], o["n"], o.get("bl"), o.get("pr")))
+                a = dict(a, v=v2)
+                actas.append(a)
+
+    actas.sort(key=lambda a: (a["f"], a["id"]), reverse=True)
+    if not actas and previo.get("actas"):
+        log("Sin actas nuevas: se conserva el archivo anterior")
+        return previo
+    return {"actualizado": AHORA, "desde": DESDE_VOTOS, "leg": leg, "actas": actas}
+
+
+# ---------------------------------------------------------------- noticias
+JUDICIAL = [
+    ("condena", re.compile(r"\bcondena(do|da|dos|das|ron)?\b|\bcondeno\b|condena firme")),
+    ("absolucion", re.compile(r"\babsuel(to|ta|tos|tas|ve|ven)\b|absolucion")),
+    ("sobreseimiento", re.compile(r"sobrese")),
+    ("procesamiento", re.compile(r"\bprocesad[oa]s?\b|procesamiento|\bprocesaron\b|\bprocesan\b|\bproceso a\b")),
+    ("juicio", re.compile(r"elev(a|o|an|aron)? a juicio|juicio oral|banquillo")),
+    ("detencion", re.compile(r"\bdetenid[oa]s?\b|detencion|prision preventiva|arresto domiciliario")),
+    ("indagatoria", re.compile(r"indagatoria")),
+    ("imputacion", re.compile(r"\bimputad[oa]s?\b|imputacion|\bimputo\b|\bimputan\b")),
+    ("allanamiento", re.compile(r"allanamiento|allanaron")),
+    ("denuncia", re.compile(r"\bdenuncia|denunciad[oa]")),
+    ("judicial", re.compile(r"\bcausa\b|\bfiscal\b|\bjuez\b|\bjueza\b|camara federal|comodoro py|corte suprema|tribunal oral|casacion")),
+]
+
+
+def señal_judicial(titulo):
+    t = norm(titulo)
+    for etiqueta, rx in JUDICIAL:
+        if rx.search(t):
+            return etiqueta
+    return ""
+
+
+def gnews(q):
+    url = "https://news.google.com/rss/search?" + urllib.parse.urlencode(
+        {"q": q, "hl": "es-419", "gl": "AR", "ceid": "AR:es-419"})
+    raiz = ET.fromstring(http(url, intentos=2, timeout=25))
+    out = []
+    for it in raiz.iter("item"):
+        tit = html.unescape(it.findtext("title") or "").strip()
+        fuente = (it.findtext("source") or "").strip()
+        if fuente and tit.endswith(" - " + fuente):
+            tit = tit[: -len(fuente) - 3].strip()
+        fecha = ""
+        try:
+            fecha = email.utils.parsedate_to_datetime(it.findtext("pubDate")).strftime("%Y-%m-%dT%H:%M")
+        except Exception:  # noqa: BLE001
+            pass
+        out.append({"t": tit, "u": (it.findtext("link") or "").strip(), "s": fuente, "f": fecha})
+    return out
+
+
+def nombre_corto(p):
+    no = (p.get("no") or "").split()
+    return f"{no[0] if no else ''} {p.get('ap', '')}".strip()
+
+
+def consulta(p):
+    n = nombre_corto(p)
+    if p.get("tipo") in ("ejecutivo", "gobernador"):
+        return f'"{n}"'
+    rol = "(diputado OR diputada)" if p.get("c") == "D" else "(senador OR senadora)"
+    return f'"{n}" {rol}'
+
+
+def cargar_noticias(personas, funcionarios):
+    previo = leer("noticias.json", {"por": {}, "portada": []})
+    estado = leer("robot_estado.json", {"cursor": 0})
+    por = previo.get("por", {})
+    todos = []
+    for f in funcionarios:
+        todos.append(dict(f, id=f["id"]))
+    destacados = [p["id"] for p in todos]
+    legs = sorted(personas.values(), key=lambda p: p["id"])
+    cur = estado.get("cursor", 0) % max(1, len(legs) or 1)
+    tanda = legs[cur:cur + TANDA] + (legs[: max(0, cur + TANDA - len(legs))] if legs else [])
+    estado["cursor"] = (cur + TANDA) % max(1, len(legs) or 1)
+    lista = todos + tanda
+    fallos = 0
+    for p in lista:
+        if fallos >= 8:
+            log("Demasiados errores en Google Noticias, se corta la tanda")
+            break
+        try:
+            items = gnews(consulta(p))
+            fallos = 0
+        except Exception as e:  # noqa: BLE001
+            fallos += 1
+            log("noticias", p["id"], "ERROR", e)
+            continue
+        viejos = {x["u"]: x for x in por.get(p["id"], [])}
+        for it in items:
+            it["j"] = señal_judicial(it["t"])
+            viejos[it["u"]] = {**viejos.get(it["u"], {}), **it}
+        merged = sorted(viejos.values(), key=lambda x: x.get("f", ""), reverse=True)[:25]
+        por[p["id"]] = merged
+        time.sleep(PAUSA)
+    portada = previo.get("portada", [])
+    try:
+        nuevas = []
+        for q in ("Congreso sesión votación", "Senado votó ley", "Diputados aprobó",
+                  "Comodoro Py funcionario", "procesado exfuncionario", "sobreseído político"):
+            for it in gnews(q):
+                it["j"] = señal_judicial(it["t"])
+                it["q"] = q
+                nuevas.append(it)
+            time.sleep(PAUSA)
+        vistos = {}
+        for it in nuevas + portada:
+            vistos.setdefault(it["u"], it)
+        portada = sorted(vistos.values(), key=lambda x: x.get("f", ""), reverse=True)[:120]
+    except Exception as e:  # noqa: BLE001
+        log("ERROR portada:", e)
+    escribir("robot_estado.json", estado)
+    log("Noticias: personas consultadas", len(lista), "destacados", len(destacados))
+    return {"actualizado": AHORA, "por": por, "portada": portada}
+
+
+# ---------------------------------------------------------------- novedades
+def novedades(votos_prev, votos, noticias_prev, noticias, nombres):
+    nov = leer("novedades.json", {"items": []})
+    items = nov.get("items", [])
+    ids_prev = {a["id"] for a in votos_prev.get("actas", [])}
+    primera = not ids_prev
+    for a in votos.get("actas", [])[:400]:
+        if a["id"] not in ids_prev and not primera:
+            items.append({"k": "voto", "f": AHORA, "id": a["id"], "t": a["t"], "c": a["c"], "r": a["r"]})
+    for pid, lst in noticias.get("por", {}).items():
+        prev = {x["u"] for x in noticias_prev.get("por", {}).get(pid, [])}
+        for x in lst:
+            if x["u"] not in prev and x.get("j") and noticias_prev.get("por", {}).get(pid) is not None:
+                items.append({"k": "judicial", "f": x.get("f") or AHORA, "pid": pid,
+                              "n": nombres.get(pid, pid), "t": x["t"], "u": x["u"], "s": x.get("s", ""), "j": x["j"]})
+    vistos, out = set(), []
+    for it in sorted(items, key=lambda x: x.get("f", ""), reverse=True):
+        k = (it["k"], it.get("id") or it.get("u"))
+        if k in vistos:
+            continue
+        vistos.add(k)
+        out.append(it)
+    return {"actualizado": AHORA, "items": out[:300]}
+
+
+# ---------------------------------------------------------------- main
+def main():
+    funcionarios = leer("funcionarios.json", {"lista": []}).get("lista", [])
+    personas = cargar_legisladores()
+    escribir("legisladores.json", {"actualizado": AHORA, "lista": sorted(personas.values(), key=lambda p: (p["c"], p["ap"]))})
+
+    votos_prev = leer("votaciones.json", {"actas": []})
+    votos = cargar_votaciones(personas)
+    escribir("votaciones.json", votos)
+    log("Actas guardadas:", len(votos.get("actas", [])), "legisladores con votos:", len(votos.get("leg", [])))
+
+    noticias_prev = leer("noticias.json", {"por": {}})
+    if os.environ.get("POLITICAVS_SIN_NOTICIAS") == "1":
+        noticias = noticias_prev
+    else:
+        noticias = cargar_noticias(personas, funcionarios)
+        escribir("noticias.json", noticias)
+
+    nombres = {p["id"]: nombre_corto(p) for p in personas.values()}
+    nombres.update({f["id"]: nombre_corto(f) for f in funcionarios})
+    escribir("novedades.json", novedades(votos_prev, votos, noticias_prev, noticias, nombres))
+    escribir("estado.json", {"actualizado": AHORA, "log": LOG[-60:]})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

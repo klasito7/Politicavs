@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Politicavs</title>
+<meta name="theme-color" content="#14130f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#14130f;--bg2:#1c1b16;--card:#22211b;--line:#36342b;--tx:#efe9da;--tx2:#b3ab98;--tx3:#7f786a;
+  --ac:#e2b23c;--ac2:#f4d27a;--a:#4fb08a;--n:#e0675a;--b:#c9a24a;--x:#6f6a5e;--p:#7aa6d8;
+  --serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:15px;line-height:1.4}
+a{color:var(--ac2)}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:80px;resize:vertical}
+header.top{position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 85%,transparent);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;display:flex;align-items:center;gap:10px}
+.logo{font-family:var(--serif);font-weight:700;font-size:26px;letter-spacing:-.5px}
+.logo b{color:var(--ac)}
+.top .sp{flex:1}
+.iconbtn{background:var(--card);border:1px solid var(--line);border-radius:12px;width:40px;height:40px;display:grid;place-items:center;font-size:18px}
+main{padding:0 14px calc(90px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+nav.bot{position:fixed;bottom:0;left:0;right:0;z-index:30;background:rgba(20,19,15,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav.bot button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--tx3);padding:4px 6px;min-width:60px}
+nav.bot button span{font-size:21px;filter:grayscale(1);opacity:.7}
+nav.bot button.on{color:var(--ac2)}
+nav.bot button.on span{filter:none;opacity:1}
+h1,h2,h3{font-family:var(--serif);margin:0}
+h2{font-size:21px;margin:18px 2px 10px}
+h3{font-size:17px}
+.muted{color:var(--tx2)}.small{font-size:12.5px}.tiny{font-size:11px;color:var(--tx3)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:10px 0}
+.row{display:flex;align-items:center;gap:12px}
+.list .item{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line)}
+.list .item:last-child{border-bottom:0}
+.item .grow{flex:1;min-width:0}
+.ellip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none;color:#14130f}
+.av.big{width:64px;height:64px;font-size:22px}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;background:var(--bg2);border:1px solid var(--line);white-space:nowrap}
+.v-A{background:rgba(79,176,138,.18);color:var(--a);border-color:rgba(79,176,138,.4)}
+.v-N{background:rgba(224,103,90,.18);color:var(--n);border-color:rgba(224,103,90,.4)}
+.v-B{background:rgba(201,162,74,.18);color:var(--b);border-color:rgba(201,162,74,.4)}
+.v-X{color:var(--x)}.v-P{color:var(--p)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;color:var(--tx2)}
+.seg button.on{background:var(--ac);color:#14130f;border-color:var(--ac);font-weight:700}
+.bar{display:flex;height:9px;border-radius:6px;overflow:hidden;background:var(--bg2);margin:8px 0 4px}
+.bar i{display:block}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--bg2);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-family:var(--serif);font-size:22px}
+.stat span{font-size:11.5px;color:var(--tx2)}
+.btn{background:var(--ac);color:#14130f;border:0;border-radius:12px;padding:11px 16px;font-weight:700}
+.btn.sec{background:var(--card);color:var(--tx);border:1px solid var(--line)}
+.btn.sm{padding:7px 12px;font-size:13px}
+.btn.danger{background:transparent;color:var(--n);border:1px solid var(--n)}
+.page{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;transform:translateX(100%);transition:transform .22s ease}
+.page.on{transform:none}
+.page .phead{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;border-bottom:1px solid var(--line)}
+.page .pbody{padding:6px 14px 40px;max-width:760px;margin:0 auto}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:12px 0 4px;overflow-x:auto}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:10px 6px;color:var(--tx2);font-size:14px;white-space:nowrap}
+.tabs button.on{color:var(--tx);border-color:var(--ac);font-weight:700}
+.news{display:block;text-decoration:none;color:var(--tx);padding:11px 2px;border-bottom:1px solid var(--line)}
+.news:last-child{border-bottom:0}
+.news .t{font-family:var(--serif);font-size:16px;line-height:1.3}
+.j{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:2px 7px;border-radius:6px;background:rgba(226,178,60,.15);color:var(--ac2);margin-right:6px}
+.j.condena,.j.detencion{background:rgba(224,103,90,.18);color:#f0938a}
+.j.sobreseimiento,.j.absolucion{background:rgba(79,176,138,.18);color:#7fd1b0}
+.warn{background:rgba(226,178,60,.08);border:1px dashed rgba(226,178,60,.45);border-radius:12px;padding:10px 12px;font-size:12.5px;color:var(--tx2);margin:10px 0}
+.empty{text-align:center;color:var(--tx3);padding:26px 10px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.kv dt{color:var(--tx3)}.kv dd{margin:0}
+.est{font-weight:700}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:90;transition:.25s;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.dialog{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+.dialog.on{display:flex}
+.dialog .box{background:var(--bg2);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:640px;max-height:90vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+label.f{display:block;margin:10px 0 4px;font-size:13px;color:var(--tx2)}
+table.bl{width:100%;border-collapse:collapse;font-size:13px}
+table.bl td,table.bl th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+table.bl td:first-child,table.bl th:first-child{text-align:left}
+.pill-sm{font-size:11px;color:var(--tx3);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.hl{color:var(--ac2)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qa{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left}
+.qa b{display:block;font-family:var(--serif);font-size:24px}
+.qa span{font-size:12.5px;color:var(--tx2)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">Polit<b>i</b>cavs</div>
+  <div class="sp"></div>
+  <button class="iconbtn" id="btnBuscar" aria-label="Buscar">🔎</button>
+  <button class="iconbtn" id="btnAjustes" aria-label="Ajustes">⚙</button>
+</header>
+<main id="main"></main>
+<nav class="bot" id="nav">
+  <button data-v="inicio" class="on"><span>🏛️</span>Inicio</button>
+  <button data-v="politicos"><span>👥</span>Políticos</button>
+  <button data-v="votaciones"><span>🗳️</span>Votos</button>
+  <button data-v="causas"><span>⚖️</span>Causas</button>
+  <button data-v="noticias"><span>📰</span>Noticias</button>
+</nav>
+<section class="page" id="pg1"></section>
+<section class="page" id="pg2"></section>
+<div class="dialog" id="dlg"><div class="box" id="dlgBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const REPO = "klasito7/politicavs";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem("pv_"+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("pv_"+k, JSON.stringify(v)); }catch(e){} }
+};
+function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),2600); }
+function fecha(f){ if(!f) return ""; const d=new Date(f.length<=10? f+"T12:00:00": f); if(isNaN(d)) return f; return d.toLocaleDateString("es-AR",{day:"numeric",month:"short",year: d.getFullYear()===new Date().getFullYear()? undefined:"numeric"}); }
+function hace(f){ if(!f) return ""; const d=new Date(f); const m=(Date.now()-d)/60000; if(isNaN(m)) return ""; if(m<60) return "hace "+Math.max(1,Math.round(m))+" min"; if(m<1440) return "hace "+Math.round(m/60)+" h"; return "hace "+Math.round(m/1440)+" días"; }
+
+/* ---------------- datos ---------------- */
+const D = { leg:[], fun:[], vot:{leg:[],actas:[]}, not:{por:{},portada:[]}, nov:{items:[]}, causas:[], estado:{} };
+let P = {};          // personas por id
+let VLEG = [];       // votaciones.leg con stats
+let ACTA = {};       // actas por id
+
+async function cargar(nombre, defecto){
+  try{ const r = await fetch("data/"+nombre+"?t="+Date.now(), {cache:"no-store"}); if(!r.ok) throw 0; return await r.json(); }
+  catch(e){ return defecto; }
+}
+async function init(){
+  $("#main").innerHTML = '<div class="empty">Cargando datos…</div>';
+  const [leg, fun, vot, not, nov, cau, est] = await Promise.all([
+    cargar("legisladores.json",{lista:[]}), cargar("funcionarios.json",{lista:[]}),
+    cargar("votaciones.json",{leg:[],actas:[]}), cargar("noticias.json",{por:{},portada:[]}),
+    cargar("novedades.json",{items:[]}), cargar("causas.json",{lista:[]}), cargar("estado.json",{})
+  ]);
+  D.leg = leg.lista||[]; D.fun = fun.lista||[]; D.vot = vot; D.not = not; D.nov = nov; D.estado = est;
+  D.causas = (cau.lista||[]).concat(LS.get("causasLocales", []).map(c=>({...c, local:true})));
+  D.funLocal = LS.get("funLocales", null);
+  if(D.funLocal) D.fun = D.funLocal;
+  armar();
+  route();
+}
+function armar(){
+  P = {};
+  for(const f of D.fun) P[f.id] = {...f, k: f.tipo, nombre: (f.no+" "+f.ap).trim()};
+  for(const l of D.leg) P[l.id] = {...l, k: l.c==="D"?"diputado":"senador", nombre:(l.no+" "+l.ap).trim(), cargo: l.c==="D"? "Diputado/a nacional":"Senador/a nacional"};
+  // índices de votos
+  VLEG = (D.vot.leg||[]).map((l,i)=>({...l, i, votos:[], A:0,N:0,B:0,X:0,P:0, reb:0, conBloque:0, compar:0}));
+  ACTA = {};
+  const actas = D.vot.actas||[];
+  actas.forEach((a,ai)=>{
+    ACTA[a.id] = a;
+    const porBloque = {};
+    for(const [cod, lst] of Object.entries(a.v||{})){
+      for(const i of lst){
+        const l = VLEG[i]; if(!l) continue;
+        l.votos.push([ai, cod]); if(l[cod]!==undefined) l[cod]++;
+        if(cod==="A"||cod==="N"){ const b = l.bl||"?"; (porBloque[b] ||= {A:0,N:0})[cod]++; }
+      }
+    }
+    a._mayBloque = {};
+    for(const [b,c] of Object.entries(porBloque)){ const tot=c.A+c.N; if(tot>=2 && Math.max(c.A,c.N)/tot>=0.6) a._mayBloque[b] = c.A>=c.N?"A":"N"; }
+  });
+  for(const l of VLEG){
+    for(const [ai,cod] of l.votos){
+      if(cod!=="A" && cod!=="N") continue;
+      const m = actas[ai]._mayBloque[l.bl||"?"]; if(!m) continue;
+      l.compar++; if(m===cod) l.conBloque++; else l.reb++;
+    }
+    const pid = l.id;
+    if(P[pid]) P[pid].vi = l.i;
+    else if(!l.act) P[pid] = { id:pid, k: l.c==="D"?"diputado":"senador", ex:true, nombre: invertir(l.n), ap:l.n.split(",")[0], no:(l.n.split(",")[1]||"").trim(), bl:l.bl, pr:l.pr, c:l.c, cargo:(l.c==="D"?"Ex diputado/a":"Ex senador/a")+" (votó en el período cargado)", vi:l.i };
+  }
+}
+function invertir(n){ const p=String(n||"").split(","); return p.length>1? (p[1].trim()+" "+p[0].trim()) : n; }
+
+/* colores neutros por bloque (no son colores partidarios) */
+const PAL = ["#e2b23c","#8fb8de","#c49bd6","#9cc98f","#e89a6b","#7fd1c7","#d8a0a0","#b8b8a0","#f0c8a0","#a8b4f0"];
+function colorDe(s){ let h=0; for(const c of String(s||"?")) h=(h*31+c.charCodeAt(0))>>>0; return PAL[h%PAL.length]; }
+function iniciales(p){ return ((p.no||"").trim()[0]||"")+((p.ap||"").trim()[0]||""); }
+function avatar(p, big){ return `<div class="av ${big?"big":""}" style="background:${colorDe(p.bl||p.k)}">${esc(iniciales(p).toUpperCase())}</div>`; }
+const VNOM = {A:"A favor",N:"En contra",B:"Abstención",X:"Ausente",P:"Presidió","?":"Otro"};
+const chipV = c => `<span class="chip v-${c}">${VNOM[c]||c}</span>`;
+const CAM = {D:"Diputados",S:"Senado"};
+function resultadoChip(r){ r = norm(r); if(/afirm|aprob/.test(r)) return '<span class="chip v-A">Aprobada</span>'; if(/negat|rechaz/.test(r)) return '<span class="chip v-N">Rechazada</span>'; return r? `<span class="chip">${esc(r)}</span>`:""; }
+function barra(a){ const t=(a.a+a.n+a.b+a.x)||1; return `<div class="bar"><i style="width:${a.a/t*100}%;background:var(--a)"></i><i style="width:${a.n/t*100}%;background:var(--n)"></i><i style="width:${a.b/t*100}%;background:var(--b)"></i><i style="width:${a.x/t*100}%;background:var(--x)"></i></div><div class="tiny">${a.a} a favor · ${a.n} en contra · ${a.b} abst. · ${a.x} ausentes</div>`; }
+const JNOM = {condena:"Condena",absolucion:"Absolución",sobreseimiento:"Sobreseimiento",procesamiento:"Procesamiento",juicio:"Juicio",detencion:"Detención",indagatoria:"Indagatoria",imputacion:"Imputación",allanamiento:"Allanamiento",denuncia:"Denuncia",judicial:"Judicial"};
+const jtag = j => j? `<span class="j ${j}">${JNOM[j]||j}</span>`:"";
+function noticia(n, conNombre){
+  return `<a class="news" href="${esc(n.u)}" target="_blank" rel="noopener">
+    <div class="small muted">${jtag(n.j)}${conNombre&&n.n? `<b class="hl">${esc(n.n)}</b> · `:""}${esc(n.s||"")} · ${hace(n.f)||fecha(n.f)}</div>
+    <div class="t">${esc(n.t)}</div></a>`;
+}
+
+/* ---------------- navegación ---------------- */
+let vista = "inicio";
+const nav = $("#nav");
+nav.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; location.hash = b.dataset.v; });
+window.addEventListener("hashchange", route);
+function route(){
+  const h = decodeURIComponent(location.hash.slice(1)||"inicio");
+  const [v, arg] = h.split("/");
+  if(v==="p" && arg){ $("#pg2").classList.remove("on"); abrirPersona(h.slice(2)); return; }
+  if(v==="a" && arg){ abrirActa(arg); return; }
+  cerrarPaginas();
+  vista = ["inicio","politicos","votaciones","causas","noticias"].includes(v)? v : "inicio";
+  nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.v===vista));
+  ({inicio:vInicio, politicos:vPoliticos, votaciones:vVotaciones, causas:vCausas, noticias:vNoticias})[vista]();
+  window.scrollTo(0,0);
+}
+function cerrarPaginas(){ document.querySelectorAll(".page").forEach(p=>p.classList.remove("on")); document.body.style.overflow=""; }
+function pagina(html, nivel){
+  const pg = nivel===2? $("#pg2") : $("#pg1");
+  pg.innerHTML = `<div class="phead"><button class="iconbtn" onclick="history.back()">←</button><div class="grow"></div></div><div class="pbody">${html}</div>`;
+  pg.scrollTop = 0; document.body.style.overflow="hidden"; requestAnimationFrame(()=>pg.classList.add("on"));
+  return pg;
+}
+
+/* ---------------- INICIO ---------------- */
+function vInicio(){
+  const actas = D.vot.actas||[];
+  const n = Object.values(P).filter(p=>!p.ex);
+  const cnt = k => n.filter(p=>p.k===k).length;
+  const jud = (D.nov.items||[]).filter(i=>i.k==="judicial").slice(0,6);
+  const judAll = jud.length? jud : todasSenales().slice(0,6);
+  const upd = D.estado.actualizado;
+  $("#main").innerHTML = `
+    <div class="small muted" style="margin:2px 2px 0">${upd? "Robot actualizado "+hace(upd)+" · ":"⏳ El robot todavía no corrió · "}<a href="#" onclick="info();return false">cómo funciona</a></div>
+    <div class="grid2" style="margin-top:12px">
+      <button class="qa" onclick="filtroPol('ejecutivo')"><b>${cnt("ejecutivo")}</b><span>🏛️ Ejecutivo nacional</span></button>
+      <button class="qa" onclick="filtroPol('gobernador')"><b>${cnt("gobernador")}</b><span>🗺️ Gobernadores</span></button>
+      <button class="qa" onclick="filtroPol('diputado')"><b>${cnt("diputado")}</b><span>🪑 Diputados</span></button>
+      <button class="qa" onclick="filtroPol('senador')"><b>${cnt("senador")}</b><span>🏛 Senadores</span></button>
+    </div>
+    <h2>🗳️ Últimas votaciones</h2>
+    <div class="card list">${actas.slice(0,6).map(itemActa).join("") || '<div class="empty">Cuando corra el robot aparecen las votaciones de Diputados y del Senado.</div>'}
+    ${actas.length? '<div style="text-align:center;padding-top:8px"><a href="#votaciones">Ver todas →</a></div>':""}</div>
+    <h2>⚖️ Movimientos judiciales en los titulares</h2>
+    <div class="warn">Detectado automáticamente en titulares de noticias. No es un dato judicial confirmado: abrí la nota y revisá si la persona está acusada o es quien denuncia.</div>
+    <div class="card">${judAll.map(x=>noticia(x,true)).join("") || '<div class="empty">Sin señales todavía.</div>'}</div>
+    <h2>📰 Portada política</h2>
+    <div class="card">${(D.not.portada||[]).slice(0,8).map(x=>noticia(x)).join("") || '<div class="empty">Sin noticias todavía.</div>'}</div>`;
+}
+function todasSenales(){
+  const out=[];
+  for(const [pid,lst] of Object.entries(D.not.por||{})){ const p=P[pid]; for(const x of lst) if(x.j && x.j!=="judicial") out.push({...x, pid, n: p? p.nombre: pid}); }
+  return out.sort((a,b)=>(b.f||"").localeCompare(a.f||""));
+}
+function itemActa(a){
+  return `<div class="item" onclick="location.hash='a/${a.id}'" style="cursor:pointer">
+    <div class="grow"><div class="small muted">${CAM[a.c]} · ${fecha(a.f)} ${resultadoChip(a.r)}</div>
+    <div style="font-family:var(--serif);font-size:15.5px;line-height:1.3">${esc(a.t)}</div>${barra(a)}</div></div>`;
+}
+
+/* ---------------- POLÍTICOS ---------------- */
+let FP = {k: LS.get("fk","todos"), q:"", bl:"", pr:""};
+function filtroPol(k){ FP.k=k; LS.set("fk",k); location.hash="politicos"; if(vista==="politicos") vPoliticos(); }
+function vPoliticos(){
+  const tipos = [["todos","Todos"],["ejecutivo","Ejecutivo"],["gobernador","Gobernadores"],["diputado","Diputados"],["senador","Senadores"],["ex","Ex legisladores"]];
+  const base = Object.values(P).filter(p=> FP.k==="todos"? !p.ex : FP.k==="ex"? p.ex : (p.k===FP.k && !p.ex));
+  const bls = [...new Set(base.map(p=>p.bl).filter(Boolean))].sort();
+  const prs = [...new Set(base.map(p=>p.pr).filter(Boolean))].sort();
+  $("#main").innerHTML = `
+    <div class="seg">${tipos.map(([k,t])=>`<button class="${FP.k===k?"on":""}" onclick="FP.k='${k}';LS.set('fk','${k}');FP.bl='';FP.pr='';vPoliticos()">${t}</button>`).join("")}</div>
+    <input id="q" placeholder="Buscar por nombre, bloque o provincia…" value="${esc(FP.q)}">
+    <div class="grid2" style="margin-top:8px">
+      <select id="fbl"><option value="">Todos los bloques</option>${bls.map(b=>`<option ${b===FP.bl?"selected":""}>${esc(b)}</option>`).join("")}</select>
+      <select id="fpr"><option value="">Todas las provincias</option>${prs.map(b=>`<option ${b===FP.pr?"selected":""}>${esc(b)}</option>`).join("")}</select>
+    </div>
+    <div id="cnt" class="tiny" style="margin:10px 2px 0"></div>
+    <div class="card list" id="lista"></div>`;
+  const pintar = ()=>{
+    const q = norm(FP.q);
+    let l = base.filter(p=> (!FP.bl||p.bl===FP.bl) && (!FP.pr||p.pr===FP.pr) && (!q || norm(p.nombre+" "+(p.bl||"")+" "+(p.pr||"")+" "+(p.cargo||"")).includes(q)));
+    l.sort((a,b)=> (a.o??999)-(b.o??999) || norm(a.ap).localeCompare(norm(b.ap)));
+    $("#cnt").textContent = l.length+" personas";
+    $("#lista").innerHTML = l.slice(0,400).map(itemPersona).join("") || '<div class="empty">'+(D.leg.length||FP.k==="ejecutivo"||FP.k==="gobernador"?"Nadie coincide.":"Los legisladores se cargan cuando corre el robot.")+'</div>';
+  };
+  $("#q").oninput = e=>{ FP.q=e.target.value; pintar(); };
+  $("#fbl").onchange = e=>{ FP.bl=e.target.value; pintar(); };
+  $("#fpr").onchange = e=>{ FP.pr=e.target.value; pintar(); };
+  pintar();
+}
+function itemPersona(p){
+  const nc = D.causas.filter(c=>c.pid===p.id).length;
+  const l = p.vi!=null? VLEG[p.vi] : null;
+  const pres = l && l.votos.length? Math.round((1-l.X/l.votos.length)*100)+"% presente" : "";
+  return `<div class="item" style="cursor:pointer" onclick="location.hash='p/${encodeURIComponent(p.id)}'">${avatar(p)}
+    <div class="grow"><div class="ellip" style="font-weight:600">${esc(p.nombre)}</div>
+    <div class="small muted ellip">${esc(p.k==="ejecutivo"||p.k==="gobernador"? p.cargo : [p.bl,p.pr].filter(Boolean).join(" · "))}</div></div>
+    <div style="text-align:right">${nc?`<span class="chip">⚖️ ${nc}</span>`:""}<div class="tiny">${pres}</div></div></div>`;
+}
+
+/* ---------------- FICHA ---------------- */
+function abrirPersona(id){
+  const p = P[id];
+  if(!p){ pagina('<div class="empty">No encontré a esa persona (puede que todavía no corrió el robot).</div>'); return; }
+  const l = p.vi!=null? VLEG[p.vi] : null;
+  const pg = pagina(`
+    <div class="row" style="margin-top:8px">${avatar(p,true)}<div class="grow">
+      <h1 style="font-size:24px;line-height:1.15">${esc(p.nombre)}</h1>
+      <div class="muted small">${esc(p.cargo||"")}</div>
+      <div class="small" style="margin-top:4px">${[p.bl,p.pr].filter(Boolean).map(esc).join(" · ")}${p.ini?` · mandato ${p.ini.slice(0,4)}–${(p.fin||"").slice(0,4)}`:""}</div>
+      ${p.v===false?'<div class="tiny">⚠️ Cargo a confirmar (cargado a mano)</div>':""}
+    </div></div>
+    <div class="tabs" id="ftabs">
+      ${l?'<button data-t="votos">🗳️ Votos</button>':""}
+      <button data-t="causas">⚖️ Causas</button><button data-t="noticias">📰 Noticias</button><button data-t="datos">ℹ️ Datos</button>
+    </div><div id="fcont"></div>`);
+  const tabs = pg.querySelector("#ftabs"), cont = pg.querySelector("#fcont");
+  const show = t=>{ tabs.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
+    cont.innerHTML = ({votos:()=>fichaVotos(p,l), causas:()=>fichaCausas(p), noticias:()=>fichaNoticias(p), datos:()=>fichaDatos(p)})[t]();
+    if(t==="votos") enganchaVotos(p,l,cont);
+  };
+  tabs.onclick = e=>{ const b=e.target.closest("button"); if(b) show(b.dataset.t); };
+  show(l? "votos" : "causas");
+}
+function fichaVotos(p,l){
+  const tot = l.votos.length, pres = tot? Math.round((1-l.X/tot)*100):0;
+  const emit = l.A+l.N+l.B;
+  const leal = l.compar? Math.round(l.conBloque/l.compar*100) : null;
+  const actas = D.vot.actas;
+  const rebeldes = l.votos.filter(([ai,c])=>{ const m=actas[ai]._mayBloque[l.bl||"?"]; return m && (c==="A"||c==="N") && c!==m; });
+  return `
+    <div class="stats" style="margin-top:12px">
+      <div class="stat"><b>${pres}%</b><span>presentismo<br>(${tot-l.X}/${tot})</span></div>
+      <div class="stat"><b>${leal==null?"–":leal+"%"}</b><span>vota como<br>su bloque</span></div>
+      <div class="stat"><b>${rebeldes.length}</b><span>votos distintos<br>a su bloque</span></div>
+    </div>
+    <div class="card"><div class="small muted">Cómo votó (${emit} votos emitidos desde ${fecha(D.vot.desde)})</div>
+      ${barra({a:l.A,n:l.N,b:l.B,x:l.X})}</div>
+    <div class="card"><div class="row"><div class="grow small">🤝 <b>Comparar</b> con otro legislador: % de veces que votaron igual</div></div>
+      <select id="cmp" style="margin-top:8px"><option value="">Elegí con quién…</option>${VLEG.filter(o=>o.c===l.c&&o.i!==l.i&&o.votos.length).sort((a,b)=>a.n.localeCompare(b.n)).map(o=>`<option value="${o.i}">${esc(o.n)} (${esc(o.bl||"")})</option>`).join("")}</select>
+      <div id="cmpRes" style="margin-top:8px"></div></div>
+    <div class="seg" style="margin-top:6px"><button class="on" data-f="todos">Todas</button><button data-f="reb">Distintas a su bloque (${rebeldes.length})</button><button data-f="A">A favor</button><button data-f="N">En contra</button><button data-f="X">Ausente</button></div>
+    <input id="vq" placeholder="Buscar ley o tema (ej: presupuesto, BCRA)…">
+    <div class="card list" id="vlist"></div>`;
+}
+function enganchaVotos(p,l,cont){
+  const actas = D.vot.actas; let f="todos";
+  const pintar = ()=>{
+    const q = norm(cont.querySelector("#vq").value);
+    const lst = l.votos.filter(([ai,c])=>{
+      const a=actas[ai];
+      if(q && !norm(a.t+" "+a.p).includes(q)) return false;
+      if(f==="reb"){ const m=a._mayBloque[l.bl||"?"]; return m&&(c==="A"||c==="N")&&c!==m; }
+      return f==="todos" || c===f;
+    }).sort((x,y)=>actas[y[0]].f.localeCompare(actas[x[0]].f));
+    cont.querySelector("#vlist").innerHTML = lst.slice(0,200).map(([ai,c])=>{ const a=actas[ai]; const m=a._mayBloque[l.bl||"?"];
+      return `<div class="item" style="cursor:pointer" onclick="location.hash='a/${a.id}'"><div class="grow"><div class="small muted">${fecha(a.f)} ${resultadoChip(a.r)} ${m&&(c==="A"||c==="N")&&c!==m?'<span class="pill-sm">≠ su bloque</span>':""}</div><div style="font-size:14.5px">${esc(a.t)}</div></div>${chipV(c)}</div>`; }).join("") || '<div class="empty">Nada con ese filtro.</div>';
+  };
+  cont.querySelector(".seg").onclick = e=>{ const b=e.target.closest("button"); if(!b) return; f=b.dataset.f; cont.querySelectorAll(".seg button").forEach(x=>x.classList.toggle("on",x===b)); pintar(); };
+  cont.querySelector("#vq").oninput = pintar;
+  cont.querySelector("#cmp").onchange = e=>{
+    const o = VLEG[+e.target.value]; const r = cont.querySelector("#cmpRes");
+    if(!o){ r.innerHTML=""; return; }
+    const mio = new Map(l.votos), suyo = new Map(o.votos); let igual=0, ambos=0;
+    for(const [ai,c] of mio){ const d=suyo.get(ai); if(!d||"ANB".indexOf(c)<0||"ANB".indexOf(d)<0) continue; ambos++; if(c===d) igual++; }
+    r.innerHTML = ambos? `<div style="font-family:var(--serif);font-size:26px">${Math.round(igual/ambos*100)}%</div><div class="small muted">Votaron igual en ${igual} de ${ambos} votaciones donde los dos votaron.</div>` : '<div class="small muted">No coincidieron en ninguna votación.</div>';
+  };
+  pintar();
+}
+const ESTADOS = [
+  ["denuncia","Denuncia / investigación preliminar"],["imputado","Imputado/a"],["indagatoria","Citado/a a indagatoria"],
+  ["procesado","Procesado/a"],["juicio","Elevada a juicio / en juicio oral"],["condena_no_firme","Condena no firme"],
+  ["condena_firme","Condena firme"],["sobreseido","Sobreseído/a"],["absuelto","Absuelto/a"],["archivada","Archivada / desestimada"],["otro","Otro"]
+];
+const ENOM = Object.fromEntries(ESTADOS);
+function colorEstado(e){ return /condena/.test(e)?"var(--n)": /sobrese|absuel|archiv/.test(e)?"var(--a)":"var(--ac2)"; }
+function itemCausa(c, conNombre){
+  const p = P[c.pid];
+  return `<div class="card">
+    ${conNombre? `<div class="small"><a href="#p/${encodeURIComponent(c.pid)}">${esc(p?p.nombre:c.pid)}</a></div>`:""}
+    <div style="font-family:var(--serif);font-size:16.5px;margin:2px 0">${esc(c.titulo)}</div>
+    <div class="est small" style="color:${colorEstado(c.estado)}">● ${esc(ENOM[c.estado]||c.estado)}${c.fecha?` <span class="tiny">(último movimiento: ${fecha(c.fecha)})</span>`:""}</div>
+    ${c.juzgado?`<div class="small muted">${esc(c.juzgado)}</div>`:""}
+    ${c.nota?`<div class="small" style="margin-top:6px">${esc(c.nota)}</div>`:""}
+    <div class="small" style="margin-top:6px">${(c.fuentes||[]).map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener">Fuente ${i+1}</a>`).join(" · ")}${c.local?' · <span class="tiny">guardada solo en este celu</span>':""}</div>
+    <div style="margin-top:8px"><button class="btn sec sm" onclick="formCausa('${esc(c.id)}')">✏️ Editar</button></div></div>`;
+}
+function fichaCausas(p){
+  const cs = D.causas.filter(c=>c.pid===p.id);
+  const sen = (D.not.por[p.id]||[]).filter(x=>x.j);
+  const q = encodeURIComponent('"'+p.nombre+'"');
+  return `
+    <h3 style="margin:14px 2px 4px">Causas verificadas</h3>
+    <div class="tiny" style="margin:0 2px">Cargadas a mano, cada una con su fuente. Solo una condena firme es una condena: todo lo demás sigue en trámite y rige la presunción de inocencia.</div>
+    ${cs.map(c=>itemCausa(c)).join("") || '<div class="card empty">No hay causas cargadas para esta persona.</div>'}
+    <button class="btn" style="width:100%" onclick="formCausa(null,'${esc(p.id)}')">＋ Cargar causa verificada</button>
+    <h3 style="margin:20px 2px 4px">Señales en titulares (automático)</h3>
+    <div class="warn">El robot marca titulares con palabras judiciales. Puede que la persona sea la acusada, la que denuncia o solo esté mencionada. Verificá antes de cargarla como causa.</div>
+    <div class="card">${sen.map(x=>noticia(x)+`<div style="margin:-4px 0 6px"><button class="btn sec sm" onclick='formCausa(null,${JSON.stringify(p.id)},${JSON.stringify({t:x.t,u:x.u,j:x.j,f:(x.f||"").slice(0,10)})})'>Pasar a causa verificada</button></div>`).join("") || '<div class="empty">Sin señales en las últimas noticias.</div>'}</div>
+    <div class="card small">Buscar más: <a target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}+site%3Acij.gov.ar">CIJ (Poder Judicial)</a> · <a target="_blank" rel="noopener" href="https://news.google.com/search?q=${q}+(causa+OR+procesado+OR+sobrese%C3%ADdo+OR+condena)&hl=es-419&gl=AR&ceid=AR:es-419">Google Noticias</a> · <a target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}+site%3Achequeado.com">Chequeado</a></div>`;
+}
+function fichaNoticias(p){
+  const n = D.not.por[p.id]||[];
+  const q = encodeURIComponent('"'+p.nombre+'"');
+  return `<div class="card">${n.map(x=>noticia(x)).join("") || '<div class="empty">El robot todavía no buscó noticias de esta persona (va por tandas, en un día pasa por todos).</div>'}</div>
+  <div style="text-align:center"><a target="_blank" rel="noopener" href="https://news.google.com/search?q=${q}&hl=es-419&gl=AR&ceid=AR:es-419">Ver más en Google Noticias →</a></div>`;
+}
+function slugDataCP(p){ const ap=norm(p.ap).replace(/[^a-z ]/g,"").trim().replace(/\s+/g,"-"); const no=norm(p.no).split(" ")[0]||""; return ap+"-"+no; }
+function fichaDatos(p){
+  const q = encodeURIComponent(p.nombre);
+  const legis = p.k==="diputado"||p.k==="senador";
+  return `<div class="card"><dl class="kv">
+    <dt>Cargo</dt><dd>${esc(p.cargo||"")}</dd>
+    ${p.bl?`<dt>${legis?"Bloque":"Espacio"}</dt><dd>${esc(p.bl)}</dd>`:""}
+    ${p.pa&&p.pa!==p.bl?`<dt>Partido</dt><dd>${esc(p.pa)}</dd>`:""}
+    ${p.pr?`<dt>Provincia</dt><dd>${esc(p.pr)}</dd>`:""}
+    ${p.ini?`<dt>Mandato</dt><dd>${fecha(p.ini)} → ${fecha(p.fin)}</dd>`:""}
+    <dt>Fuente</dt><dd class="small">${legis? "API ArgentinaDatos (actas oficiales de HCDN y Senado)" : "Carga manual"+(p.v===false?" · cargo a confirmar":"")}</dd>
+  </dl></div>
+  <div class="card list">
+    ${legis?`<a class="item" target="_blank" rel="noopener" href="https://www.datacp.ar/congreso/legislador/${slugDataCP(p)}">📊 <span class="grow">Ficha en Data CP (UBA): proyectos, discursos, viajes</span>↗</a>`:""}
+    ${p.k==="diputado"?`<a class="item" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}+site%3Ahcdn.gob.ar">🏛️ <span class="grow">Página oficial en Diputados</span>↗</a>`:""}
+    ${p.k==="senador"?`<a class="item" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}+site%3Asenado.gob.ar">🏛️ <span class="grow">Página oficial en el Senado</span>↗</a>`:""}
+    <a class="item" target="_blank" rel="noopener" href="https://es.wikipedia.org/w/index.php?search=${q}">📚 <span class="grow">Wikipedia</span>↗</a>
+    <a class="item" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}+declaraci%C3%B3n+jurada">📄 <span class="grow">Declaraciones juradas</span>↗</a>
+    <a class="item" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}+site%3Achequeado.com">✔️ <span class="grow">Chequeos de sus frases (Chequeado)</span>↗</a>
+  </div>
+  ${p.tipo?`<button class="btn sec" style="width:100%" onclick="formFun('${esc(p.id)}')">✏️ Corregir cargo o datos</button>`:""}`;
+}
+
+/* ---------------- VOTACIONES ---------------- */
+let FV = {c:"", q:"", ley:false};
+function vVotaciones(){
+  $("#main").innerHTML = `
+    <div class="seg">${[["","Las dos cámaras"],["D","Diputados"],["S","Senado"]].map(([k,t])=>`<button class="${FV.c===k?"on":""}" onclick="FV.c='${k}';vVotaciones()">${t}</button>`).join("")}
+      <button class="${FV.ley?"on":""}" onclick="FV.ley=!FV.ley;vVotaciones()">Solo leyes (O.D.)</button></div>
+    <input id="aq" placeholder="Buscar: presupuesto, BCRA, reforma laboral…" value="${esc(FV.q)}">
+    <div id="acnt" class="tiny" style="margin:10px 2px 0"></div><div class="card list" id="alist"></div>`;
+  const pintar = ()=>{
+    const q = norm(FV.q);
+    const l = (D.vot.actas||[]).filter(a=>(!FV.c||a.c===FV.c) && (!FV.ley || /^o\.?\s?d\.?|orden del dia/i.test(a.t)) && (!q||norm(a.t+" "+a.p+" "+a.d).includes(q)));
+    $("#acnt").textContent = l.length+" votaciones desde "+fecha(D.vot.desde||"");
+    $("#alist").innerHTML = l.slice(0,150).map(itemActa).join("") || '<div class="empty">'+((D.vot.actas||[]).length?"Nada con esa búsqueda.":"Las votaciones aparecen cuando corre el robot.")+'</div>';
+  };
+  $("#aq").oninput = e=>{ FV.q=e.target.value; pintar(); };
+  pintar();
+}
+function abrirActa(id){
+  const a = ACTA[id];
+  if(!a){ pagina('<div class="empty">No encontré esa votación.</div>'); return; }
+  const bloques = {};
+  for(const [cod,lst] of Object.entries(a.v||{})) for(const i of lst){ const l=VLEG[i]; if(!l) continue; const b=l.bl||"Sin bloque"; (bloques[b] ||= {A:0,N:0,B:0,X:0,P:0,"?":0})[cod]++; }
+  const filas = Object.entries(bloques).sort((x,y)=>Object.values(y[1]).reduce((s,v)=>s+v,0)-Object.values(x[1]).reduce((s,v)=>s+v,0));
+  const pg = pagina(`
+    <div class="small muted" style="margin-top:8px">${CAM[a.c]} · ${fecha(a.f)} ${resultadoChip(a.r)} ${a.q?`<span class="pill-sm">${esc(a.q)}</span>`:""}</div>
+    <h1 style="font-size:21px;line-height:1.25;margin-top:6px">${esc(a.t)}</h1>
+    ${a.d?`<div class="small muted" style="margin-top:6px">${esc(a.d)}</div>`:""}
+    ${a.p?`<div class="small" style="margin-top:4px">Expediente / proyecto: ${esc(a.p)}</div>`:""}
+    <div class="card">${barra(a)}</div>
+    <h3 style="margin:14px 2px 6px">Por bloque</h3>
+    <div class="card" style="overflow-x:auto"><table class="bl"><tr><th>Bloque</th><th style="color:var(--a)">Sí</th><th style="color:var(--n)">No</th><th style="color:var(--b)">Abst</th><th>Aus</th></tr>
+      ${filas.map(([b,c])=>`<tr><td>${esc(b)}</td><td>${c.A}</td><td>${c.N}</td><td>${c.B}</td><td>${c.X}</td></tr>`).join("")}</table></div>
+    <h3 style="margin:14px 2px 6px">Cómo votó cada uno</h3>
+    <div class="seg" id="vf"><button class="on" data-c="">Todos</button><button data-c="A">A favor</button><button data-c="N">En contra</button><button data-c="B">Abstención</button><button data-c="X">Ausentes</button></div>
+    <input id="nq" placeholder="Buscar nombre, bloque o provincia…">
+    <div class="card list" id="nlist"></div>
+    <div class="small" style="text-align:center"><a href="${esc(a.u)}" target="_blank" rel="noopener">Ver el acta en la fuente ↗</a></div>`, 2);
+  let fc = "";
+  const pintar = ()=>{
+    const q = norm(pg.querySelector("#nq").value), out=[];
+    for(const [cod,lst] of Object.entries(a.v||{})){ if(fc && cod!==fc) continue; for(const i of lst){ const l=VLEG[i]; if(l && (!q||norm(l.n+" "+l.bl+" "+l.pr).includes(q))) out.push([l,cod]); } }
+    out.sort((x,y)=>x[0].n.localeCompare(y[0].n));
+    pg.querySelector("#nlist").innerHTML = out.map(([l,c])=>`<div class="item" style="cursor:pointer" onclick="location.hash='p/${encodeURIComponent(l.id)}'"><div class="grow"><div class="ellip">${esc(l.n)}</div><div class="tiny ellip">${esc([l.bl,l.pr].filter(Boolean).join(" · "))}</div></div>${chipV(c)}</div>`).join("") || '<div class="empty">Nadie.</div>';
+  };
+  pg.querySelector("#vf").onclick = e=>{ const b=e.target.closest("button"); if(!b) return; fc=b.dataset.c; pg.querySelectorAll("#vf button").forEach(x=>x.classList.toggle("on",x===b)); pintar(); };
+  pg.querySelector("#nq").oninput = pintar;
+  pintar();
+}
+
+/* ---------------- CAUSAS ---------------- */
+let FC = {e:"", j:""};
+function vCausas(){
+  const cs = D.causas.slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||""));
+  const sen = todasSenales();
+  const tiposJ = [...new Set(sen.map(s=>s.j))];
+  $("#main").innerHTML = `
+    <h2>⚖️ Causas verificadas</h2>
+    <div class="tiny" style="margin:-4px 2px 6px">Cargadas a mano con fuente. Las estados van de denuncia a condena firme; hasta la condena firme rige la presunción de inocencia.</div>
+    <div class="seg"><button class="${!FC.e?"on":""}" onclick="FC.e='';vCausas()">Todas (${cs.length})</button>${ESTADOS.filter(([k])=>cs.some(c=>c.estado===k)).map(([k,t])=>`<button class="${FC.e===k?"on":""}" onclick="FC.e='${k}';vCausas()">${t}</button>`).join("")}</div>
+    ${cs.filter(c=>!FC.e||c.estado===FC.e).map(c=>itemCausa(c,true)).join("") || '<div class="card empty">Todavía no cargaste causas. Entrá a la ficha de un político → ⚖️ Causas → “Cargar causa verificada”, o pasá una señal de abajo.</div>'}
+    <button class="btn" style="width:100%" onclick="formCausa(null,null)">＋ Cargar causa</button>
+    <h2>📡 Señales en titulares</h2>
+    <div class="warn">Automático: titulares recientes con palabras judiciales sobre los políticos de la app. Sirve para enterarte rápido; confirmá con la nota.</div>
+    <div class="seg"><button class="${!FC.j?"on":""}" onclick="FC.j='';vCausas()">Todas</button>${tiposJ.map(j=>`<button class="${FC.j===j?"on":""}" onclick="FC.j='${j}';vCausas()">${JNOM[j]||j}</button>`).join("")}</div>
+    <div class="card">${sen.filter(s=>!FC.j||s.j===FC.j).slice(0,80).map(s=>noticia(s,true)).join("") || '<div class="empty">Sin señales todavía.</div>'}</div>`;
+}
+
+/* ---------------- NOTICIAS ---------------- */
+let FN = "";
+function vNoticias(){
+  const port = D.not.portada||[];
+  const todas = [];
+  for(const [pid,lst] of Object.entries(D.not.por||{})){ const p=P[pid]; for(const x of lst) todas.push({...x, n:p?p.nombre:pid}); }
+  todas.sort((a,b)=>(b.f||"").localeCompare(a.f||""));
+  const vistos = new Set();
+  const feed = (FN==="port"? port : FN==="pol"? todas : port.concat(todas)).filter(x=>{ if(vistos.has(x.u)) return false; vistos.add(x.u); return true; }).sort((a,b)=>(b.f||"").localeCompare(a.f||""));
+  $("#main").innerHTML = `
+    <div class="seg"><button class="${!FN?"on":""}" onclick="FN='';vNoticias()">Todo</button><button class="${FN==="port"?"on":""}" onclick="FN='port';vNoticias()">Congreso y tribunales</button><button class="${FN==="pol"?"on":""}" onclick="FN='pol';vNoticias()">Por político</button></div>
+    <div class="card">${feed.slice(0,120).map(x=>noticia(x,true)).join("") || '<div class="empty">Las noticias aparecen cuando corre el robot.</div>'}</div>`;
+}
+
+/* ---------------- BUSCADOR ---------------- */
+$("#btnBuscar").onclick = ()=>{
+  const pg = pagina(`<input id="gq" placeholder="Político, ley, provincia…" style="margin-top:10px" autofocus><div id="gres"></div>`);
+  const inp = pg.querySelector("#gq"); setTimeout(()=>inp.focus(),250);
+  inp.oninput = ()=>{
+    const q = norm(inp.value); if(q.length<2){ pg.querySelector("#gres").innerHTML=""; return; }
+    const ps = Object.values(P).filter(p=>norm(p.nombre+" "+(p.cargo||"")+" "+(p.bl||"")+" "+(p.pr||"")).includes(q)).slice(0,30);
+    const as = (D.vot.actas||[]).filter(a=>norm(a.t+" "+a.p).includes(q)).slice(0,20);
+    pg.querySelector("#gres").innerHTML = (ps.length?`<h3 style="margin:14px 2px 4px">Políticos</h3><div class="card list">${ps.map(itemPersona).join("")}</div>`:"")+(as.length?`<h3 style="margin:14px 2px 4px">Votaciones</h3><div class="card list">${as.map(itemActa).join("")}</div>`:"")+(!ps.length&&!as.length?'<div class="empty">Sin resultados.</div>':"");
+  };
+  history.pushState(null,"","#buscar");
+};
+window.addEventListener("popstate", ()=>{ if(location.hash==="#buscar") return; });
+
+/* ---------------- GITHUB (editar desde el celu) ---------------- */
+const GH = {
+  token(){ return LS.get("ghtoken",""); },
+  async get(path){
+    const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${path}?t=${Date.now()}`, {headers:{Authorization:"Bearer "+this.token(), Accept:"application/vnd.github+json"}});
+    if(!r.ok) throw new Error("GitHub "+r.status);
+    const j = await r.json();
+    const txt = new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,"")), c=>c.charCodeAt(0)));
+    return {sha:j.sha, data:JSON.parse(txt)};
+  },
+  async put(path, data, sha, msg){
+    const bytes = new TextEncoder().encode(JSON.stringify(data,null,1));
+    let bin=""; bytes.forEach(b=>bin+=String.fromCharCode(b));
+    const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${path}`, {method:"PUT", headers:{Authorization:"Bearer "+this.token(), Accept:"application/vnd.github+json"}, body:JSON.stringify({message:msg, content:btoa(bin), sha})});
+    if(!r.ok) throw new Error("GitHub "+r.status+" "+(await r.text()).slice(0,120));
+  },
+  async editar(path, fn, msg){ const {sha,data} = await this.get(path); const nuevo = fn(data); await this.put(path, nuevo, sha, msg); return nuevo; }
+};
+function dialogo(html){ $("#dlgBox").innerHTML = html; $("#dlg").classList.add("on"); }
+function cerrarDlg(){ $("#dlg").classList.remove("on"); }
+$("#dlg").addEventListener("click", e=>{ if(e.target.id==="dlg") cerrarDlg(); });
+
+function formCausa(id, pid, pre){
+  const c = id? D.causas.find(x=>x.id===id) : {id:"c"+Date.now().toString(36), pid: pid||"", titulo: pre?pre.t:"", estado: pre? ({condena:"condena_no_firme",sobreseimiento:"sobreseido",absolucion:"absuelto",procesamiento:"procesado",juicio:"juicio",indagatoria:"indagatoria",imputacion:"imputado",denuncia:"denuncia"}[pre.j]||"otro"):"denuncia", fecha: pre?pre.f:"", juzgado:"", nota:"", fuentes: pre?[pre.u]:[]};
+  if(!c) return;
+  const personas = Object.values(P).filter(p=>!p.ex).sort((a,b)=>norm(a.ap).localeCompare(norm(b.ap)));
+  dialogo(`<h3>${id?"Editar":"Cargar"} causa verificada</h3>
+    <div class="warn">Cargá solo lo que confirmaste en una fuente seria (fallo, CIJ, nota periodística). El estado tiene que ser el último que conste.</div>
+    <label class="f">Persona</label><select id="cp">${personas.map(p=>`<option value="${esc(p.id)}" ${p.id===c.pid?"selected":""}>${esc(p.ap+", "+p.no)} — ${esc(p.cargo||"")}</option>`).join("")}</select>
+    <label class="f">Causa (cómo se la conoce)</label><input id="ct" value="${esc(c.titulo)}" placeholder="Ej: causa X por presunto…">
+    <label class="f">Estado procesal</label><select id="ce">${ESTADOS.map(([k,t])=>`<option value="${k}" ${k===c.estado?"selected":""}>${t}</option>`).join("")}</select>
+    <label class="f">Fecha del último movimiento</label><input id="cf" type="date" value="${esc(c.fecha||"")}">
+    <label class="f">Juzgado / tribunal (opcional)</label><input id="cj" value="${esc(c.juzgado||"")}">
+    <label class="f">Fuentes (un link por línea, mínimo uno)</label><textarea id="cu">${esc((c.fuentes||[]).join("\n"))}</textarea>
+    <label class="f">Nota (opcional)</label><textarea id="cn">${esc(c.nota||"")}</textarea>
+    <div class="row" style="margin-top:14px;flex-wrap:wrap">
+      <button class="btn" id="cg">${GH.token()?"Guardar en el repo":"Guardar en este celu"}</button>
+      ${id?'<button class="btn danger" id="cb">Borrar</button>':""}
+      <button class="btn sec" onclick="cerrarDlg()">Cancelar</button></div>
+    ${GH.token()?"":'<div class="tiny" style="margin-top:8px">Para que quede en la app para siempre (y en otros aparatos), conectá GitHub en ⚙.</div>'}`);
+  $("#cg").onclick = async ()=>{
+    const nuevo = {id:c.id, pid:$("#cp").value, titulo:$("#ct").value.trim(), estado:$("#ce").value, fecha:$("#cf").value, juzgado:$("#cj").value.trim(), nota:$("#cn").value.trim(), fuentes:$("#cu").value.split(/\s+/).map(s=>s.trim()).filter(s=>/^https?:\/\//.test(s)), cargado:new Date().toISOString().slice(0,10)};
+    if(!nuevo.titulo) return toast("Poné el nombre de la causa");
+    if(!nuevo.fuentes.length) return toast("Falta al menos un link de fuente");
+    await guardarCausa(nuevo, c.local || !GH.token());
+  };
+  if(id) $("#cb").onclick = async ()=>{ if(confirm("¿Borrar esta causa?")) await guardarCausa({id:c.id, _borrar:true}, c.local || !GH.token()); };
+}
+async function guardarCausa(c, local){
+  const aplicar = lista => { const l = lista.filter(x=>x.id!==c.id); if(!c._borrar) l.push(c); return l; };
+  try{
+    if(local){ LS.set("causasLocales", aplicar(LS.get("causasLocales",[]))); }
+    else{ await GH.editar("data/causas.json", d=>({actualizado:new Date().toISOString().slice(0,10), lista: aplicar((d.lista||[]))}), (c._borrar?"Borrar":"Guardar")+" causa "+c.id+" desde la app"); }
+    D.causas = aplicar(D.causas.filter(x=>!(x.id===c.id))).map(x=> x.id===c.id? {...x, local}: x);
+    cerrarDlg(); toast(local?"Guardada en este celu":"Guardada en GitHub ✓ (la web se actualiza en 1 min)");
+    if(location.hash.startsWith("#p/")) abrirPersona(decodeURIComponent(location.hash.slice(3))); else route();
+  }catch(e){ toast("No se pudo guardar: "+e.message); }
+}
+function formFun(id){
+  const f = D.fun.find(x=>x.id===id) || {id:"f:nuevo"+Date.now().toString(36), tipo:"ejecutivo", no:"", ap:"", cargo:"", bl:"", pr:"", v:true, o:50};
+  dialogo(`<h3>${D.fun.some(x=>x.id===id)?"Corregir":"Agregar"} funcionario</h3>
+    <label class="f">Tipo</label><select id="ft"><option value="ejecutivo" ${f.tipo==="ejecutivo"?"selected":""}>Ejecutivo nacional</option><option value="gobernador" ${f.tipo==="gobernador"?"selected":""}>Gobernador/a</option></select>
+    <div class="grid2"><div><label class="f">Nombre</label><input id="fno" value="${esc(f.no)}"></div><div><label class="f">Apellido</label><input id="fap" value="${esc(f.ap)}"></div></div>
+    <label class="f">Cargo</label><input id="fca" value="${esc(f.cargo)}">
+    <div class="grid2"><div><label class="f">Espacio / partido</label><input id="fbl" value="${esc(f.bl||"")}"></div><div><label class="f">Provincia</label><input id="fpr" value="${esc(f.pr||"")}"></div></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="fv" style="width:auto" ${f.v!==false?"checked":""}> Cargo confirmado</label>
+    <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn" id="fg">Guardar</button>${D.fun.some(x=>x.id===id)?'<button class="btn danger" id="fb">Sacar de la lista</button>':""}<button class="btn sec" onclick="cerrarDlg()">Cancelar</button></div>`);
+  const guardar = async borrar=>{
+    const n = {...f, tipo:$("#ft").value, no:$("#fno").value.trim(), ap:$("#fap").value.trim(), cargo:$("#fca").value.trim(), bl:$("#fbl").value.trim(), pr:$("#fpr").value.trim(), v:$("#fv").checked};
+    const aplicar = l => { const o = l.filter(x=>x.id!==n.id); if(!borrar) o.push(n); return o.sort((a,b)=>(a.o??99)-(b.o??99)); };
+    try{
+      if(GH.token()){ await GH.editar("data/funcionarios.json", d=>({...d, actualizado:new Date().toISOString().slice(0,10), lista: aplicar(d.lista||[])}), (borrar?"Sacar ":"Actualizar ")+n.ap+" desde la app"); LS.set("funLocales", null); }
+      else LS.set("funLocales", aplicar(D.fun));
+      D.fun = aplicar(D.fun); armar(); cerrarDlg(); toast(GH.token()?"Guardado en GitHub ✓":"Guardado en este celu"); history.back();
+    }catch(e){ toast("No se pudo guardar: "+e.message); }
+  };
+  $("#fg").onclick = ()=>guardar(false);
+  if($("#fb")) $("#fb").onclick = ()=>{ if(confirm("¿Sacar de la lista?")) guardar(true); };
+}
+
+/* ---------------- AJUSTES / INFO ---------------- */
+$("#btnAjustes").onclick = ()=>{
+  const t = GH.token();
+  dialogo(`<h3>⚙ Ajustes</h3>
+    <div class="card"><b>Conectar GitHub</b><div class="small muted" style="margin:4px 0 8px">Sirve para guardar causas y corregir funcionarios directo en la app, y para pedirle al robot que corra ya. La clave queda solo en este celu.</div>
+      ${t?'<div class="small">✅ Conectado</div>':`<ol class="small" style="padding-left:18px;margin:6px 0">
+        <li>Entrá a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Fine-grained token</a></li>
+        <li>Repository access: <b>Only select</b> → <b>politicavs</b></li>
+        <li>Permissions: <b>Contents: Read and write</b> y <b>Actions: Read and write</b></li>
+        <li>Generá y pegala acá abajo</li></ol>`}
+      <input id="tk" type="password" placeholder="github_pat_…" value="${t?"••••••••":""}">
+      <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm" id="tkg">Guardar y probar</button>${t?'<button class="btn sec sm" id="tkb">Desconectar</button>':""}</div></div>
+    <div class="card"><b>Robot</b><div class="small muted" style="margin:4px 0 8px">Corre solo cada 3 horas. ${D.estado.actualizado?"Última vez: "+hace(D.estado.actualizado):"Todavía no corrió."}</div>
+      <button class="btn sec sm" id="rob">▶ Correr el robot ahora</button> <button class="btn sec sm" id="logb">Ver registro</button><div id="logv" class="tiny" style="white-space:pre-wrap;margin-top:8px"></div></div>
+    <div class="card"><button class="btn sec sm" onclick="cerrarDlg();formFun(null)">＋ Agregar funcionario o gobernador</button></div>
+    <div class="row"><button class="btn sec" onclick="cerrarDlg();info()">Cómo funciona y fuentes</button><button class="btn sec" onclick="cerrarDlg()">Cerrar</button></div>`);
+  $("#tkg").onclick = async ()=>{
+    const v = $("#tk").value.trim(); if(!v || v.startsWith("•")) return toast("Pegá la clave");
+    LS.set("ghtoken", v);
+    try{ await GH.get("data/causas.json"); toast("Conectado ✓"); cerrarDlg(); }catch(e){ LS.set("ghtoken",""); toast("La clave no anduvo: "+e.message); }
+  };
+  if($("#tkb")) $("#tkb").onclick = ()=>{ LS.set("ghtoken",""); toast("Desconectado"); cerrarDlg(); };
+  $("#rob").onclick = async ()=>{
+    if(!GH.token()) return toast("Primero conectá GitHub");
+    try{ const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/robot.yml/dispatches`,{method:"POST",headers:{Authorization:"Bearer "+GH.token(),Accept:"application/vnd.github+json"},body:JSON.stringify({ref:"main"})});
+      if(!r.ok) throw new Error(r.status); toast("Robot en marcha ✓ (tarda unos minutos)"); }catch(e){ toast("No se pudo: "+e.message+" (¿falta permiso Actions?)"); }
+  };
+  $("#logb").onclick = ()=>{ $("#logv").textContent = (D.estado.log||[]).join("\n") || "Sin registro."; };
+};
+function info(){
+  pagina(`<h1 style="margin-top:10px">Cómo funciona</h1>
+  <div class="card small">
+    <p><b>Votaciones y legisladores:</b> el robot baja cada 3 horas las actas nominales de Diputados y del Senado desde la API pública <a href="https://argentinadatos.com" target="_blank" rel="noopener">ArgentinaDatos</a>, que toma las actas oficiales de cada cámara. Desde ${fecha(D.vot.desde||"2025-01-01")}.</p>
+    <p><b>Presentismo:</b> votaciones en las que no figuró como ausente, sobre el total de las que tuvo. <b>Vota como su bloque:</b> en las votaciones donde su bloque votó mayoritariamente (60% o más) en un sentido, cuántas veces votó igual. Se usa el bloque actual.</p>
+    <p><b>Ejecutivo y gobernadores:</b> lista cargada a mano el 29/11/2026 (Chequeado y Wikipedia). Los marcados “a confirmar” conviene revisarlos. Se corrige desde la ficha.</p>
+    <p><b>Noticias:</b> Google Noticias, por persona. El robot pasa por todos en tandas (Ejecutivo y gobernadores siempre, legisladores de a 60).</p>
+    <p><b>Señales judiciales:</b> palabras como “procesado”, “sobreseído” o “condena” en el titular. Es automático y puede equivocarse: no dice si la persona es la acusada.</p>
+    <p><b>Causas verificadas:</b> las cargás vos, siempre con link a la fuente y con el estado procesal. Solo una condena firme es una condena.</p>
+    <p><b>Neutral por diseño:</b> la app no pone puntajes ni etiquetas de “bueno” o “malo”, y los colores de los bloques son al azar, no partidarios.</p>
+    <p>Para más análisis por legislador (proyectos, discursos, viajes): <a href="https://www.datacp.ar/congreso" target="_blank" rel="noopener">Data CP (UBA)</a>.</p>
+  </div>`);
+}
+
+init();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
