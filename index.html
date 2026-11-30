@@ -170,7 +170,7 @@ function armar(){
       for(const i of lst){
         const l = VLEG[i]; if(!l) continue;
         l.votos.push([ai, cod]); if(l[cod]!==undefined) l[cod]++;
-        if(cod==="A"||cod==="N"){ const b = l.bl||"?"; (porBloque[b] ||= {A:0,N:0})[cod]++; }
+        if((cod==="A"||cod==="N") && l.bl){ (porBloque[l.bl] ||= {A:0,N:0})[cod]++; }
       }
     }
     a._mayBloque = {};
@@ -179,7 +179,7 @@ function armar(){
   for(const l of VLEG){
     for(const [ai,cod] of l.votos){
       if(cod!=="A" && cod!=="N") continue;
-      const m = actas[ai]._mayBloque[l.bl||"?"]; if(!m) continue;
+      const m = actas[ai]._mayBloque[l.bl]; if(!m) continue;
       l.compar++; if(m===cod) l.conBloque++; else l.reb++;
     }
     const pid = l.id;
@@ -335,7 +335,7 @@ function fichaVotos(p,l){
   const emit = l.A+l.N+l.B;
   const leal = l.compar? Math.round(l.conBloque/l.compar*100) : null;
   const actas = D.vot.actas;
-  const rebeldes = l.votos.filter(([ai,c])=>{ const m=actas[ai]._mayBloque[l.bl||"?"]; return m && (c==="A"||c==="N") && c!==m; });
+  const rebeldes = l.votos.filter(([ai,c])=>{ const m=actas[ai]._mayBloque[l.bl]; return m && (c==="A"||c==="N") && c!==m; });
   return `
     <div class="stats" style="margin-top:12px">
       <div class="stat"><b>${pres}%</b><span>presentismo<br>(${tot-l.X}/${tot})</span></div>
@@ -358,10 +358,10 @@ function enganchaVotos(p,l,cont){
     const lst = l.votos.filter(([ai,c])=>{
       const a=actas[ai];
       if(q && !norm(a.t+" "+a.p+" "+a.d).includes(q)) return false;
-      if(f==="reb"){ const m=a._mayBloque[l.bl||"?"]; return m&&(c==="A"||c==="N")&&c!==m; }
+      if(f==="reb"){ const m=a._mayBloque[l.bl]; return m&&(c==="A"||c==="N")&&c!==m; }
       return f==="todos" || c===f;
     }).sort((x,y)=>actas[y[0]].f.localeCompare(actas[x[0]].f));
-    cont.querySelector("#vlist").innerHTML = lst.slice(0,200).map(([ai,c])=>{ const a=actas[ai]; const m=a._mayBloque[l.bl||"?"];
+    cont.querySelector("#vlist").innerHTML = lst.slice(0,200).map(([ai,c])=>{ const a=actas[ai]; const m=a._mayBloque[l.bl];
       return `<div class="item" style="cursor:pointer" onclick="location.hash='a/${a.id}'"><div class="grow"><div class="small muted">${fecha(a.f)} ${resultadoChip(a.r)} ${m&&(c==="A"||c==="N")&&c!==m?'<span class="pill-sm">≠ su bloque</span>':""}</div><div style="font-size:14.5px">${esc(a.t)}</div>${a.d&&a.t.length<40?`<div class="tiny">${esc(a.d.slice(0,120))}</div>`:""}</div>${chipV(c)}</div>`; }).join("") || '<div class="empty">Nada con ese filtro.</div>';
   };
   cont.querySelector(".seg").onclick = e=>{ const b=e.target.closest("button"); if(!b) return; f=b.dataset.f; cont.querySelectorAll(".seg button").forEach(x=>x.classList.toggle("on",x===b)); pintar(); };
