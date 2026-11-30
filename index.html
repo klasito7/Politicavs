@@ -26,8 +26,8 @@ header.top{position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg)
 .top .sp{flex:1}
 .iconbtn{background:var(--card);border:1px solid var(--line);border-radius:12px;width:40px;height:40px;display:grid;place-items:center;font-size:18px}
 main{padding:0 14px calc(90px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
-nav.bot{position:fixed;bottom:0;left:0;right:0;z-index:30;background:rgba(20,19,15,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-nav.bot button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--tx3);padding:4px 6px;min-width:60px}
+nav.bot{position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(20,19,15,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav.bot button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--tx3);padding:4px 0;flex:1;min-width:0}
 nav.bot button span{font-size:21px;filter:grayscale(1);opacity:.7}
 nav.bot button.on{color:var(--ac2)}
 nav.bot button.on span{filter:none;opacity:1}
@@ -64,8 +64,17 @@ h3{font-size:17px}
 .btn.danger{background:transparent;color:var(--n);border:1px solid var(--n)}
 .page{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;transform:translateX(100%);transition:transform .22s ease}
 .page.on{transform:none}
-.page .phead{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;border-bottom:1px solid var(--line)}
-.page .pbody{padding:6px 14px 40px;max-width:760px;margin:0 auto}
+.page{z-index:60}#pg2{z-index:61}#pg3{z-index:62}
+.page .pbody{padding:calc(env(safe-area-inset-top) + 12px) 14px calc(96px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+.pbar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:6px;align-items:stretch;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(20,19,15,.97);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.pbar button,.pbar a{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 4px;font-size:11.5px;color:var(--tx2);display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none}
+.pbar button span,.pbar a span{font-size:19px;line-height:1}
+.pbar .back{flex:0 0 64px;color:var(--tx)}
+.pbar button.on{background:var(--ac);border-color:var(--ac);color:#14130f;font-weight:700}
+.lector{font-family:var(--serif);line-height:1.6}
+.lector p{margin:0 0 1em}.lector h2,.lector h3{margin:1.2em 0 .5em;font-size:1.15em}
+.lector img{max-width:100%;height:auto;border-radius:10px;margin:6px 0}
+.lector blockquote{border-left:3px solid var(--ac);margin:0 0 1em;padding-left:12px;color:var(--tx2)}
 .tabs{display:flex;border-bottom:1px solid var(--line);margin:12px 0 4px;overflow-x:auto}
 .tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:10px 6px;color:var(--tx2);font-size:14px;white-space:nowrap}
 .tabs button.on{color:var(--tx);border-color:var(--ac);font-weight:700}
@@ -100,9 +109,6 @@ table.bl td:first-child,table.bl th:first-child{text-align:left}
 <body>
 <header class="top">
   <div class="logo">Polit<b>i</b>cavs</div>
-  <div class="sp"></div>
-  <button class="iconbtn" id="btnBuscar" aria-label="Buscar">🔎</button>
-  <button class="iconbtn" id="btnAjustes" aria-label="Ajustes">⚙</button>
 </header>
 <main id="main"></main>
 <nav class="bot" id="nav">
@@ -111,9 +117,12 @@ table.bl td:first-child,table.bl th:first-child{text-align:left}
   <button data-v="votaciones"><span>🗳️</span>Votos</button>
   <button data-v="causas"><span>⚖️</span>Causas</button>
   <button data-v="noticias"><span>📰</span>Noticias</button>
+  <button id="btnBuscar" data-x="1"><span>🔎</span>Buscar</button>
+  <button id="btnAjustes" data-x="1"><span>⚙</span>Ajustes</button>
 </nav>
 <section class="page" id="pg1"></section>
 <section class="page" id="pg2"></section>
+<section class="page" id="pg3"></section>
 <div class="dialog" id="dlg"><div class="box" id="dlgBox"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -234,7 +243,7 @@ function barra(a){ const t=(a.a+a.n+a.b+a.x)||1; return `<div class="bar"><i sty
 const JNOM = {condena:"Condena",absolucion:"Absolución",sobreseimiento:"Sobreseimiento",procesamiento:"Procesamiento",juicio:"Juicio",detencion:"Detención",indagatoria:"Indagatoria",imputacion:"Imputación",allanamiento:"Allanamiento",denuncia:"Denuncia",judicial:"Judicial"};
 const jtag = j => j? `<span class="j ${j}">${JNOM[j]||j}</span>`:"";
 function noticia(n, conNombre){
-  return `<a class="news" href="${esc(n.u)}" target="_blank" rel="noopener">
+  return `<a class="news" href="${esc(n.r||n.u)}" target="_blank" rel="noopener" onclick='return leer(event, ${JSON.stringify({t:n.t,u:n.u,r:n.r||"",s:n.s||"",f:n.f||"",j:n.j||"",n:n.n||""}).replace(/'/g,"&#39;")})'>
     <div class="small muted">${jtag(n.j)}${conNombre&&n.n? `<b class="hl">${esc(n.n)}</b> · `:""}${esc(n.s||"")} · ${hace(n.f)||fecha(n.f)}</div>
     <div class="t">${esc(n.t)}</div></a>`;
 }
@@ -242,23 +251,39 @@ function noticia(n, conNombre){
 /* ---------------- navegación ---------------- */
 let vista = "inicio";
 const nav = $("#nav");
-nav.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; location.hash = b.dataset.v; });
+nav.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b || b.dataset.x) return; location.hash = b.dataset.v; });
 window.addEventListener("hashchange", route);
+let PG1KEY = "", PG2KEY = "";
+const abierta = id => $(id).classList.contains("on");
 function route(){
   const h = decodeURIComponent(location.hash.slice(1)||"inicio");
   const [v, arg] = h.split("/");
-  if(v==="p" && arg){ $("#pg2").classList.remove("on"); abrirPersona(h.slice(2)); return; }
-  if(v==="a" && arg){ abrirActa(arg); return; }
+  if(v==="l"){ abrirLector(); return; }
+  $("#pg3").classList.remove("on");
+  if(v==="a" && arg){
+    if(PG2KEY===h && abierta("#pg2")) return;
+    PG2KEY = h; abrirActa(arg); return;
+  }
+  $("#pg2").classList.remove("on");
+  if((v==="p" && arg) || v==="buscar"){
+    if(PG1KEY===h && abierta("#pg1")) return;
+    PG1KEY = h;
+    if(v==="buscar") abrirBuscar(); else abrirPersona(h.slice(2));
+    return;
+  }
+  const habiaPagina = abierta("#pg1");
   cerrarPaginas();
-  vista = ["inicio","politicos","votaciones","causas","noticias"].includes(v)? v : "inicio";
-  nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.v===vista));
+  const nueva = ["inicio","politicos","votaciones","causas","noticias"].includes(v)? v : "inicio";
+  if(habiaPagina && nueva===vista && $("#main").children.length) return;
+  vista = nueva;
+  nav.querySelectorAll("button[data-v]").forEach(b=>b.classList.toggle("on", b.dataset.v===vista));
   ({inicio:vInicio, politicos:vPoliticos, votaciones:vVotaciones, causas:vCausas, noticias:vNoticias})[vista]();
   window.scrollTo(0,0);
 }
-function cerrarPaginas(){ document.querySelectorAll(".page").forEach(p=>p.classList.remove("on")); document.body.style.overflow=""; }
-function pagina(html, nivel){
-  const pg = nivel===2? $("#pg2") : $("#pg1");
-  pg.innerHTML = `<div class="phead"><button class="iconbtn" onclick="history.back()">←</button><div class="grow"></div></div><div class="pbody">${html}</div>`;
+function cerrarPaginas(){ document.querySelectorAll(".page").forEach(p=>p.classList.remove("on")); document.body.style.overflow=""; PG1KEY=""; PG2KEY=""; }
+function pagina(html, nivel, barra){
+  const pg = nivel===3? $("#pg3") : nivel===2? $("#pg2") : $("#pg1");
+  pg.innerHTML = `<div class="pbody">${html}</div><div class="pbar"><button class="back" onclick="history.back()"><span>←</span>Volver</button>${barra||""}</div>`;
   pg.scrollTop = 0; document.body.style.overflow="hidden"; requestAnimationFrame(()=>pg.classList.add("on"));
   return pg;
 }
@@ -350,16 +375,14 @@ function abrirPersona(id){
       <div class="small" style="margin-top:4px">${[p.bl,p.pr].filter(Boolean).map(esc).join(" · ")}${p.ini?` · mandato ${p.ini.slice(0,4)}–${(p.fin||"").slice(0,4)}`:""}</div>
       ${p.v===false?'<div class="tiny">⚠️ Cargo a confirmar (cargado a mano)</div>':""}
     </div></div>
-    <div class="tabs" id="ftabs">
-      ${l?'<button data-t="votos">🗳️ Votos</button>':""}
-      <button data-t="causas">⚖️ Causas</button><button data-t="noticias">📰 Noticias</button><button data-t="datos">ℹ️ Datos</button>
-    </div><div id="fcont"></div>`);
-  const tabs = pg.querySelector("#ftabs"), cont = pg.querySelector("#fcont");
-  const show = t=>{ tabs.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
+    <div id="fcont"></div>`, 1,
+    `${l?'<button data-t="votos"><span>🗳️</span>Votos</button>':""}<button data-t="causas"><span>⚖️</span>Causas</button><button data-t="noticias"><span>📰</span>Noticias</button><button data-t="datos"><span>ℹ️</span>Datos</button>`);
+  const tabs = pg.querySelector(".pbar"), cont = pg.querySelector("#fcont");
+  const show = t=>{ tabs.querySelectorAll("button[data-t]").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); pg.scrollTop = 0;
     cont.innerHTML = ({votos:()=>fichaVotos(p,l), causas:()=>fichaCausas(p), noticias:()=>fichaNoticias(p), datos:()=>fichaDatos(p)})[t]();
     if(t==="votos") enganchaVotos(p,l,cont);
   };
-  tabs.onclick = e=>{ const b=e.target.closest("button"); if(b) show(b.dataset.t); };
+  tabs.addEventListener("click", e=>{ const b=e.target.closest("button[data-t]"); if(b) show(b.dataset.t); });
   show(l? "votos" : "causas");
 }
 function fichaVotos(p,l){
@@ -535,17 +558,24 @@ function pintarExpl(a, el){
 const MODELOS = ["gemini-flash-latest","gemini-2.5-flash","gemini-flash-lite-latest","gemini-2.5-flash-lite"];
 async function explicarIA(a, el, btn){
   const key = LS.get("gemkey","");
-  if(!key){ toast("Primero poné tu clave de Gemini en ⚙ (es gratis)"); return; }
+  if(!key){
+    const box = document.createElement("div"); box.className="card small";
+    box.innerHTML = `Pegá tu clave de Gemini (gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, sirve la misma de Hinchvs). Queda solo en este celu.<input id="gkin" type="password" placeholder="AIza…" style="margin-top:8px"><button class="btn sm" style="margin-top:8px" id="gkok">Guardar y explicar</button>`;
+    el.appendChild(box);
+    box.querySelector("#gkok").onclick = ()=>{ const v = box.querySelector("#gkin").value.trim(); if(!v) return toast("Pegá la clave"); LS.set("gemkey", v); box.remove(); explicarIA(a, el, btn); };
+    return;
+  }
   btn.disabled = true; btn.textContent = "Buscando…";
   const prompt = "Explicá en 2 o 3 oraciones, en castellano rioplatense simple y de forma neutral (sin opinar ni calificar), de qué se trata este proyecto que votó el Congreso argentino: qué propone o cambia y a quién afecta. Buscá en la web para no inventar. Si no encontrás información confiable, respondé solo: SIN_DATOS.\n"
     + `Cámara: ${CAM[a.c]}. Fecha de la votación: ${a.f}.\nTítulo del acta: ${a.t}\nProyecto: ${a.p||""}\nDescripción: ${a.d||""}`;
   let ult = "";
   for(const m of MODELOS){
     try{
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({contents:[{parts:[{text:prompt}]}], tools:[{google_search:{}}], generationConfig:{temperature:0.2, maxOutputTokens:400}})});
-      if(!r.ok){ ult = r.status+""; if([429,404,503].includes(r.status)) continue; throw new Error(ult); }
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({contents:[{parts:[{text:prompt}]}], tools:[{google_search:{}}], generationConfig:{temperature:0.2}})});
+      if(!r.ok){ let det=""; try{ det=(await r.json()).error.message; }catch(e){} ult = r.status+" "+det; if([429,404,503].includes(r.status)) continue; throw new Error(ult); }
       const j = await r.json(); const c = (j.candidates||[])[0]||{};
-      const txt = ((c.content||{}).parts||[]).map(p=>p.text||"").join("").trim();
+      const txt = ((c.content||{}).parts||[]).filter(p=>!p.thought).map(p=>p.text||"").join("").trim();
+      if(!txt){ ult = "respuesta vacía ("+(c.finishReason||"?")+")"; continue; }
       const fu = (((c.groundingMetadata||{}).groundingChunks)||[]).map(x=>x.web).filter(w=>w&&w.uri).slice(0,4).map(w=>({u:w.uri,t:w.title||""}));
       const item = (/SIN_DATOS/.test(txt)||txt.length<20)? {t:"",sin:true,d:new Date().toISOString().slice(0,10)} : {t:txt.slice(0,700), fu, m, d:new Date().toISOString().slice(0,10), tema: tema(a)};
       const k = claveTema(a); D.res[k] = item;
@@ -554,7 +584,10 @@ async function explicarIA(a, el, btn){
       pintarExpl(a, el); return;
     }catch(e){ ult = e.message; break; }
   }
-  btn.disabled = false; btn.textContent = "✨ Explicar con IA"; toast("No se pudo: "+ult+(ult==="429"?" (sin cuota gratis por ahora)":""));
+  btn.disabled = false; btn.textContent = "✨ Reintentar";
+  const err = document.createElement("div"); err.className = "small"; err.style.cssText = "margin-top:8px;color:var(--n)";
+  err.textContent = "No se pudo: "+ult+(/^429/.test(ult)?" — se terminó la cuota gratis por ahora, probá más tarde.":/^40[03]/.test(ult)?" — revisá la clave en ⚙.":"");
+  el.appendChild(err);
 }
 
 /* ---------------- CAUSAS ---------------- */
@@ -589,8 +622,66 @@ function vNoticias(){
     <div class="card">${feed.slice(0,120).map(x=>noticia(x,true)).join("") || '<div class="empty">Las noticias aparecen cuando corre el robot.</div>'}</div>`;
 }
 
+/* ---------------- MODO LECTOR ---------------- */
+let NOTA = null;
+function leer(ev, n){ if(ev && (ev.ctrlKey||ev.metaKey)) return true; NOTA = n; location.hash = "l"; return false; }
+function mdAHtml(md){
+  const inline = t => esc(t)
+    .replace(/!\[([^\]]*)\]\((https?:[^)\s]+)[^)]*\)/g, (m,a,u)=>`<img loading="lazy" alt="" src="${u}" onerror="this.remove()">`)
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)[^)]*\)/g, (m,a,u)=>`<a href="${u}" target="_blank" rel="noopener">${a}</a>`)
+    .replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(^|\s)_([^_]+)_(?=\s|$)/g,"$1<i>$2</i>");
+  const bloques = md.replace(/\r/g,"").split(/\n{2,}/), out = [];
+  for(let b of bloques){
+    b = b.trim(); if(!b) continue;
+    const sinLinks = b.replace(/!?\[[^\]]*\]\([^)]*\)/g,"").replace(/[\s*•|·\-–>#]/g,"");
+    const esImg = /^!\[[^\]]*\]\([^)]*\)$/.test(b);
+    if(!esImg && sinLinks.length < 25 && !/^#{1,3}\s/.test(b)) continue;   // menús, botones, links sueltos
+    if(/^(=+|-+|\*{3,})$/.test(b)) continue;
+    if(/^#{1,3}\s/.test(b)) out.push(`<h3>${inline(b.replace(/^#+\s*/,""))}</h3>`);
+    else if(/^>/.test(b)) out.push(`<blockquote>${inline(b.replace(/^>\s?/gm,""))}</blockquote>`);
+    else out.push(`<p>${inline(b).replace(/\n/g,"<br>")}</p>`);
+  }
+  return out.join("");
+}
+async function abrirLector(){
+  const n = NOTA;
+  if(!n){ history.back(); return; }
+  const url = n.r || n.u;
+  let tam = LS.get("letra", 18);
+  const pg = pagina(`
+    <div class="small muted" style="margin-top:4px">${jtag(n.j)}${n.n?`<b class="hl">${esc(n.n)}</b> · `:""}${esc(n.s||"")} · ${fecha(n.f)}</div>
+    <h1 style="font-size:23px;line-height:1.25;margin:8px 0 12px">${esc(n.t)}</h1>
+    <div id="lcont" class="lector" style="font-size:${tam}px"><div class="empty">Cargando la nota en modo lector…</div></div>
+    <div class="tiny" style="margin-top:16px">Modo lector: el texto se trae con el servicio Jina Reader. Puede faltar algo o traer texto de más; si se ve raro, abrí el original.</div>`, 3,
+    `<button id="lmenos"><span>A−</span>Letra</button><button id="lmas"><span>A+</span>Letra</button><a href="${esc(url)}" target="_blank" rel="noopener"><span>↗</span>Original</a>`);
+  const cont = pg.querySelector("#lcont");
+  const letra = d=>{ tam = Math.max(14, Math.min(26, tam+d)); LS.set("letra", tam); cont.style.fontSize = tam+"px"; };
+  pg.querySelector("#lmenos").onclick = ()=>letra(-1);
+  pg.querySelector("#lmas").onclick = ()=>letra(1);
+  const cache = LS.get("lect_"+url, null);
+  try{
+    let md = cache;
+    if(!md){
+      const ctl = new AbortController(); const to = setTimeout(()=>ctl.abort(), 30000);
+      const r = await fetch("https://r.jina.ai/"+url, {signal: ctl.signal}); clearTimeout(to);
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      const txt = await r.text();
+      const i = txt.indexOf("Markdown Content:");
+      md = i>=0? txt.slice(i+17) : txt;
+      if(/news\.google\.com/.test(url) && /Google News|Before you continue|Antes de ir a Google/i.test(md.slice(0,600))) throw new Error("Google no dejó pasar");
+      try{ localStorage.setItem("pv_lect_"+url, JSON.stringify(md.slice(0,60000))); }catch(e){}
+    }
+    const html = mdAHtml(md);
+    if(html.replace(/<[^>]+>/g,"").length < 200) throw new Error("no encontré el texto de la nota");
+    cont.innerHTML = html;
+  }catch(e){
+    cont.innerHTML = `<div class="card small">No pude abrir la nota en modo lector (${esc(e.message||e)}). ${!n.r?"El robot todavía no consiguió el link directo del diario para esta nota; en la próxima pasada suele estar.":"Puede que el diario bloquee la lectura."}<div style="margin-top:10px"><a class="btn sm" style="text-decoration:none;display:inline-block" href="${esc(url)}" target="_blank" rel="noopener">Abrir el original ↗</a></div></div>`;
+  }
+}
+
 /* ---------------- BUSCADOR ---------------- */
-$("#btnBuscar").onclick = ()=>{
+$("#btnBuscar").onclick = ()=>{ location.hash = "buscar"; };
+function abrirBuscar(){
   const pg = pagina(`<input id="gq" placeholder="Político, ley, provincia…" style="margin-top:10px" autofocus><div id="gres"></div>`);
   const inp = pg.querySelector("#gq"); setTimeout(()=>inp.focus(),250);
   inp.oninput = ()=>{
@@ -599,9 +690,7 @@ $("#btnBuscar").onclick = ()=>{
     const as = (D.vot.actas||[]).filter(a=>norm(a.t+" "+a.p+" "+((resumenDe(a)||{}).t||"")).includes(q)).slice(0,20);
     pg.querySelector("#gres").innerHTML = (ps.length?`<h3 style="margin:14px 2px 4px">Políticos</h3><div class="card list">${ps.map(itemPersona).join("")}</div>`:"")+(as.length?`<h3 style="margin:14px 2px 4px">Votaciones</h3><div class="card list">${as.map(itemActa).join("")}</div>`:"")+(!ps.length&&!as.length?'<div class="empty">Sin resultados.</div>':"");
   };
-  history.pushState(null,"","#buscar");
-};
-window.addEventListener("popstate", ()=>{ if(location.hash==="#buscar") return; });
+}
 
 /* ---------------- GITHUB (editar desde el celu) ---------------- */
 const GH = {

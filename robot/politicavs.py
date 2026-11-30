@@ -53,6 +53,13 @@ def http(url, intentos=3, timeout=40):
     raise RuntimeError(f"{url}: {ult}")
 
 
+def http_post(url, datos, timeout=30):
+    req = urllib.request.Request(url, data=datos, headers={
+        "User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
 def get_json(url):
     return json.loads(http(url).decode("utf-8"))
 
@@ -364,13 +371,15 @@ def gemini(texto, clave_api):
     for modelo in MODELOS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={clave_api}"
         body = json.dumps({"contents": [{"parts": [{"text": texto}]}], "tools": [{"google_search": {}}],
-                           "generationConfig": {"temperature": 0.2, "maxOutputTokens": 400}}).encode()
+                           "generationConfig": {"temperature": 0.2}}).encode()
         try:
             req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 j = json.loads(r.read().decode())
             cand = (j.get("candidates") or [{}])[0]
-            txt = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", [])).strip()
+            txt = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", []) if not p.get("thought")).strip()
+            if not txt:
+                raise RuntimeError(f"respuesta vacía ({cand.get('finishReason', '?')}) {json.dumps(j)[:200]}")
             fuentes = []
             for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks", []) or []:
                 w = ch.get("web") or {}
@@ -379,7 +388,7 @@ def gemini(texto, clave_api):
             return txt, fuentes[:4], modelo
         except Exception as e:  # noqa: BLE001
             ult = e
-            if "429" in str(e) or "404" in str(e) or "503" in str(e):
+            if any(c in str(e) for c in ("429", "404", "503", "vacía")):
                 continue
             break
     raise RuntimeError(str(ult))
@@ -396,7 +405,10 @@ def cargar_resumenes(votos):
     tope = int(os.environ.get("POLITICAVS_RESUMENES", "30"))
     for a in votos.get("actas", []):
         k = clave_tema(a)
-        if not k or k in items:
+        if not k:
+            continue
+        viejo = items.get(k)
+        if viejo and not (viejo.get("sin") and viejo.get("d", "") < (HOY - dt.timedelta(days=7)).isoformat()):
             continue
         if hechos >= tope or errores >= 3:
             break
@@ -458,6 +470,76 @@ def gnews(q):
     return out
 
 
+def decodificar_gnews(u):
+    """Link de Google Noticias -> link real del diario (para el modo lector)."""
+    m = re.search(r"/articles/([^?/]+)", u or "")
+    if not m:
+        return u
+    gid = m.group(1)
+    pag = http(f"https://news.google.com/rss/articles/{gid}", intentos=1, timeout=20).decode("utf-8", "ignore")
+    sg = re.search(r'data-n-a-sg="([^"]+)"', pag)
+    ts = re.search(r'data-n-a-ts="([^"]+)"', pag)
+    if not sg or not ts:
+        raise RuntimeError("sin firma")
+    interno = ["garturlreq", [["X", "X", ["X", "X"], None, None, 1, 1, "US:en", None, 1, None, None, None, None, None, 0, 1],
+                              "X", "X", 1, [1, 1, 1], 1, 1, None, 0, 0, None, 0], gid, int(ts.group(1)), sg.group(1)]
+    freq = [[["Fbv4je", json.dumps(interno), None, "generic"]]]
+    txt = http_post("https://news.google.com/_/DotsSplashUi/data/batchexecute",
+                    urllib.parse.urlencode({"f.req": json.dumps(freq)}).encode()).decode("utf-8", "ignore")
+    datos = json.loads(txt.split("\n\n")[1])[:-2]
+    real = json.loads(datos[0][2])[1]
+    if not str(real).startswith("http"):
+        raise RuntimeError("respuesta rara")
+    return real
+
+
+def decodificar_tanda(noticias, tope):
+    """Busca el link real de las noticias nuevas (primero judiciales y portada)."""
+    pend = []
+    for x in noticias.get("portada", []):
+        if not x.get("r"):
+            pend.append((0 if x.get("j") else 1, x.get("f", ""), x))
+    for lst in noticias.get("por", {}).values():
+        for x in lst:
+            if not x.get("r"):
+                pend.append((0 if x.get("j") else 2, x.get("f", ""), x))
+    pend.sort(key=lambda t: (t[0], "".join(chr(0x10FFFF - ord(c)) for c in t[1])))
+    ok = err = 0
+    for _, _, x in pend[:tope]:
+        if err >= 6:
+            break
+        try:
+            x["r"] = decodificar_gnews(x["u"])
+            ok += 1
+            err = 0
+        except Exception as e:  # noqa: BLE001
+            err += 1
+            log("Link real ERROR:", str(e)[:150])
+        time.sleep(PAUSA)
+    # copiar los links ya resueltos a la misma nota en otras listas
+    mapa = {}
+    for x in noticias.get("portada", []) + [y for l in noticias.get("por", {}).values() for y in l]:
+        if x.get("r"):
+            mapa[x["u"]] = x["r"]
+    for x in noticias.get("portada", []) + [y for l in noticias.get("por", {}).values() for y in l]:
+        if not x.get("r") and x["u"] in mapa:
+            x["r"] = mapa[x["u"]]
+    log("Links reales resueltos:", ok, "pendientes:", max(0, len(pend) - ok))
+    return noticias
+
+
+def probar_lector(noticias):
+    """Prueba una vez el lector (r.jina.ai) para saber si anda."""
+    for x in noticias.get("portada", []):
+        if x.get("r"):
+            try:
+                t = http("https://r.jina.ai/" + x["r"], intentos=1, timeout=40).decode("utf-8", "ignore")
+                log("Prueba lector:", len(t), "caracteres |", t[:120].replace("\n", " "))
+            except Exception as e:  # noqa: BLE001
+                log("Prueba lector ERROR:", str(e)[:150])
+            return
+
+
 def nombre_corto(p):
     no = (p.get("no") or "").split()
     return f"{no[0] if no else ''} {p.get('ap', '')}".strip()
@@ -515,7 +597,11 @@ def cargar_noticias(personas, funcionarios):
             time.sleep(PAUSA)
         vistos = {}
         for it in nuevas + portada:
-            vistos.setdefault(it["u"], it)
+            if it["u"] in vistos:
+                if it.get("r") and not vistos[it["u"]].get("r"):
+                    vistos[it["u"]]["r"] = it["r"]
+            else:
+                vistos[it["u"]] = it
         portada = sorted(vistos.values(), key=lambda x: x.get("f", ""), reverse=True)[:120]
     except Exception as e:  # noqa: BLE001
         log("ERROR portada:", e)
@@ -567,6 +653,8 @@ def main():
         noticias = noticias_prev
     else:
         noticias = cargar_noticias(personas, funcionarios)
+        noticias = decodificar_tanda(noticias, int(os.environ.get("POLITICAVS_LINKS", "250")))
+        probar_lector(noticias)
         escribir("noticias.json", noticias)
 
     nombres = {p["id"]: nombre_corto(p) for p in personas.values()}
