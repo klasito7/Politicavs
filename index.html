@@ -194,7 +194,7 @@ const PAL = ["#e2b23c","#8fb8de","#c49bd6","#9cc98f","#e89a6b","#7fd1c7","#d8a0a
 function colorDe(s){ let h=0; for(const c of String(s||"?")) h=(h*31+c.charCodeAt(0))>>>0; return PAL[h%PAL.length]; }
 function iniciales(p){ return ((p.no||"").trim()[0]||"")+((p.ap||"").trim()[0]||""); }
 function avatar(p, big){ return `<div class="av ${big?"big":""}" style="background:${colorDe(p.bl||p.k)}">${esc(iniciales(p).toUpperCase())}</div>`; }
-const VNOM = {A:"A favor",N:"En contra",B:"Abstención",X:"Ausente",P:"Presidió","?":"Otro"};
+const VNOM = {A:"A favor",N:"En contra",B:"Abstención",X:"Ausente",P:"Presidió","?":"No votó"};
 const chipV = c => `<span class="chip v-${c}">${VNOM[c]||c}</span>`;
 const CAM = {D:"Diputados",S:"Senado"};
 function resultadoChip(r){ r = norm(r); if(/afirm|aprob/.test(r)) return '<span class="chip v-A">Aprobada</span>'; if(/negat|rechaz/.test(r)) return '<span class="chip v-N">Rechazada</span>'; return r? `<span class="chip">${esc(r)}</span>`:""; }

@@ -275,7 +275,7 @@ def cargar_votaciones(personas):
             if not nom:
                 continue
             i = indice(c, nom, pick(v, "bloque", "partido"), pick(v, "provincia", "distrito"))
-            crudo = pick(v, "voto", "sentido", "votoDescripcion", "resultado")
+            crudo = pick(v, "tipoVoto", "voto", "sentido", "votoDescripcion", "resultado")
             cod = codigo_voto(crudo)
             if cod == "?":
                 raros[str(crudo)] = raros.get(str(crudo), 0) + 1
@@ -287,11 +287,11 @@ def cargar_votaciones(personas):
             "d": str(pick(x, "descripcion", "proyecto"))[:400] if pick(x, "titulo") else "",
             "p": str(pick(x, "proyecto", "expediente"))[:120],
             "r": str(pick(x, "resultado")).strip().lower(),
-            "a": int(pick(x, "afirmativos", defecto=cnt["A"]) or 0),
-            "n": int(pick(x, "negativos", defecto=cnt["N"]) or 0),
+            "a": int(pick(x, "afirmativos", "votosAfirmativos", defecto=cnt["A"]) or 0),
+            "n": int(pick(x, "negativos", "votosNegativos", defecto=cnt["N"]) or 0),
             "b": int(pick(x, "abstenciones", defecto=cnt["B"]) or 0),
             "x": int(pick(x, "ausentes", defecto=cnt["X"]) or 0),
-            "q": str(pick(x, "mayoria", "quorumTipo"))[:60],
+            "q": str(pick(x, "tipoMayoria", "mayoria", "quorumTipo"))[:60],
             "v": {k: v for k, v in grupos.items() if v},
             "u": (f"https://diputados.argentinadatos.com/actas/{aid}" if c == "D"
                   else "https://www.senado.gob.ar/votaciones/actas"),
