@@ -156,9 +156,15 @@ def cargar_legisladores():
     personas = {}
     ok = {"D": False, "S": False}
     try:
-        for d in get_json(f"{API}/diputados/diputados"):
+        lista = get_json(f"{API}/diputados/diputados")
+        if lista:
+            log("Muestra diputado:", json.dumps({k: v for k, v in lista[-1].items() if k != "foto"}, ensure_ascii=False)[:400])
+        for d in lista:
             pm = d.get("periodoMandato") or {}
-            if d.get("ceseFecha") or not vigente(pm.get("inicio"), pm.get("fin")):
+            cese = fecha_iso(d.get("ceseFecha"))
+            if cese and cese < HOY.isoformat():
+                continue
+            if not vigente(pm.get("inicio") or d.get("juramentoFecha"), pm.get("fin")):
                 continue
             ap, no = titulo_nombre(d.get("apellido")), titulo_nombre(d.get("nombre"))
             k = clave(ap, no)
