@@ -451,6 +451,43 @@ def señal_judicial(titulo):
     return ""
 
 
+# ---- solo medios argentinos
+EXTRANJEROS_TLD = {"uy", "cl", "py", "bo", "pe", "mx", "es", "co", "ve", "ec", "br", "cu", "do", "gt", "hn", "sv",
+                   "ni", "cr", "pa", "pr", "it", "fr", "de", "uk", "us", "ch", "pt", "ca", "au"}
+EXTRANJEROS_DOM = {
+    "elpais.com", "elmundo.es", "cadenaser.com", "eldiario.es", "europapress.es", "rtve.es", "abc.es",
+    "eluniversal.com", "milenio.com", "excelsior.com", "elsoldemexico.com", "jornada.com", "proceso.com",
+    "latercera.com", "emol.com", "cooperativa.cl", "biobiochile.cl", "eldinamo.cl",
+    "ultimahora.com", "hoy.com", "lanacion.com.py", "abc.com.py",
+    "montevideo.com", "elobservador.com", "elpais.com.uy", "subrayado.com", "telemundo.com", "univision.com",
+    "eltiempo.com", "semana.com", "elespectador.com", "eluniverso.com", "primicias.ec",
+    "elcomercio.pe", "larepublica.pe", "rpp.pe", "correodelorinoco", "eldeber.com", "lostiempos.com",
+    "mercopress.com", "cnn.com", "bbc.com", "dw.com", "france24.com", "rfi.fr", "euronews.com", "swissinfo.ch",
+    "nytimes.com", "washingtonpost.com", "theguardian.com", "bloomberglinea.com", "voanoticias.com",
+}
+EXTRANJEROS_NOMBRE = re.compile(
+    r"\b(paraguay|montevideo|mexico|peru|colombia|colombiano|espana|venezuela|bolivia|ecuador|honduras|hidalgo|chile)\b|"
+    r"la diaria|abc color|el sol de mexico|el universal|cadena ser|eldiario\.es|^el pais\b|la nueva espana|la jornada|la tercera|"
+    r"cnn en espanol|\bbbc\b|deutsche welle|\bdw\b|france 24|\brfi\b|telemundo|univision|mercopress|voz de america|euronews|^el mundo$|^el tiempo$", re.I)
+
+
+def dominio(url):
+    h = urllib.parse.urlparse(url or "").netloc.lower()
+    return h[4:] if h.startswith("www.") else h
+
+
+def es_argentina(it):
+    d = it.get("dm") or dominio(it.get("r", ""))
+    if d and "news.google" not in d:
+        if d.endswith(".ar"):
+            return True
+        if d.rsplit(".", 1)[-1] in EXTRANJEROS_TLD:
+            return False
+        if any(d == x or d.endswith("." + x) for x in EXTRANJEROS_DOM):
+            return False
+    return not EXTRANJEROS_NOMBRE.search(norm(it.get("s", "")))
+
+
 def gnews(q):
     url = "https://news.google.com/rss/search?" + urllib.parse.urlencode(
         {"q": q, "hl": "es-419", "gl": "AR", "ceid": "AR:es-419"})
@@ -458,7 +495,9 @@ def gnews(q):
     out = []
     for it in raiz.iter("item"):
         tit = html.unescape(it.findtext("title") or "").strip()
+        src = it.find("source")
         fuente = (it.findtext("source") or "").strip()
+        dm = dominio(src.get("url", "")) if src is not None else ""
         if fuente and tit.endswith(" - " + fuente):
             tit = tit[: -len(fuente) - 3].strip()
         fecha = ""
@@ -466,7 +505,9 @@ def gnews(q):
             fecha = email.utils.parsedate_to_datetime(it.findtext("pubDate")).strftime("%Y-%m-%dT%H:%M")
         except Exception:  # noqa: BLE001
             pass
-        out.append({"t": tit, "u": (it.findtext("link") or "").strip(), "s": fuente, "f": fecha})
+        x = {"t": tit, "u": (it.findtext("link") or "").strip(), "s": fuente, "f": fecha, "dm": dm}
+        if es_argentina(x):
+            out.append(x)
     return out
 
 
@@ -582,13 +623,13 @@ def cargar_noticias(personas, funcionarios):
         for it in items:
             it["j"] = señal_judicial(it["t"])
             viejos[it["u"]] = {**viejos.get(it["u"], {}), **it}
-        merged = sorted(viejos.values(), key=lambda x: x.get("f", ""), reverse=True)[:12]
+        merged = sorted([x for x in viejos.values() if es_argentina(x)], key=lambda x: x.get("f", ""), reverse=True)[:12]
         por[p["id"]] = merged
         time.sleep(PAUSA)
     portada = previo.get("portada", [])
     try:
         nuevas = []
-        for q in ("Congreso sesión votación", "Senado votó ley", "Diputados aprobó",
+        for q in ("Congreso de la Nación sesión votación", "Senado de la Nación votó ley", "Cámara de Diputados de la Nación aprobó",
                   "Comodoro Py funcionario", "procesado exfuncionario", "sobreseído político"):
             for it in gnews(q):
                 it["j"] = señal_judicial(it["t"])
@@ -602,9 +643,12 @@ def cargar_noticias(personas, funcionarios):
                     vistos[it["u"]]["r"] = it["r"]
             else:
                 vistos[it["u"]] = it
-        portada = sorted(vistos.values(), key=lambda x: x.get("f", ""), reverse=True)[:120]
+        portada = sorted([x for x in vistos.values() if es_argentina(x)], key=lambda x: x.get("f", ""), reverse=True)[:120]
     except Exception as e:  # noqa: BLE001
         log("ERROR portada:", e)
+    antes = sum(len(v) for v in por.values())
+    por = {k: [x for x in v if es_argentina(x)] for k, v in por.items()}
+    log("Noticias extranjeras sacadas:", antes - sum(len(v) for v in por.values()))
     escribir("robot_estado.json", estado)
     log("Noticias: personas consultadas", len(lista), "destacados", len(destacados))
     return {"actualizado": AHORA, "por": por, "portada": portada}
@@ -625,6 +669,7 @@ def novedades(votos_prev, votos, noticias_prev, noticias, nombres):
             if x["u"] not in prev and x.get("j") and noticias_prev.get("por", {}).get(pid) is not None:
                 items.append({"k": "judicial", "f": x.get("f") or AHORA, "pid": pid,
                               "n": nombres.get(pid, pid), "t": x["t"], "u": x["u"], "s": x.get("s", ""), "j": x["j"]})
+    items = [it for it in items if it["k"] != "judicial" or es_argentina(it)]
     vistos, out = set(), []
     for it in sorted(items, key=lambda x: x.get("f", ""), reverse=True):
         k = (it["k"], it.get("id") or it.get("u"))
