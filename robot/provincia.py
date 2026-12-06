@@ -116,9 +116,10 @@ def intendentes():
             idx_mun = next(i for i, c in enumerate(celdas) if P.norm(c).replace(",", "") == P.norm(mun).replace(",", ""))
             inte = None
             for c in celdas[idx_mun + 1:]:
-                m = re.match(r"^([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñü'.\- ]{3,60}?)\s*\(([^()]{1,40})\)$", c)
+                m = re.match(r"^([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñü'.,\- ]{3,70}?)\s*\(([^()]{0,40})\)$", c)
                 if m and not re.search(r"\d", m.group(1)):
-                    inte = (m.group(1).strip(), m.group(2).strip())
+                    nombre = re.sub(r",\s*(interin[oa]|a cargo|en ejercicio).*$", "", m.group(1), flags=re.I).strip(" ,")
+                    inte = (nombre, m.group(2).strip())
                     break
             if not inte:
                 filas_mun[mun] = celdas
@@ -288,11 +289,14 @@ def sibom():
     datos = P.leer("ordenanzas.json", {"items": []})
     items = {x["u"]: x for x in datos.get("items", [])}
     ultimo = int(est.get("sibom_ultimo", 15852))
-    try:
-        P.http(f"{SIBOM}/bulletins/{ultimo}", intentos=1, timeout=15)
-    except Exception as e:  # noqa: BLE001
-        P.log("SIBOM no responde desde el robot:", str(e)[:150])
+    for x in items.values():          # título corto y tipo según la primera palabra
+        x["t"], x["k"] = titulo_norma(x["t"])
+    vivo = next((ultimo - k for k in range(8) if sibom_pagina(ultimo - k)), None)
+    if vivo is None:
+        P.log("SIBOM no responde desde el robot (probados", ultimo - 7, "a", ultimo, ")")
+        P.escribir("ordenanzas.json", {"actualizado": P.AHORA, "items": sorted(items.values(), key=lambda x: (x.get("f", ""), x.get("b", 0)), reverse=True)})
         return
+    ultimo = vivo
     # buscar el último boletín publicado (galope + búsqueda binaria)
     lo, paso = ultimo, 32
     while paso <= 4096 and sibom_existe(lo + paso):
@@ -312,6 +316,7 @@ def sibom():
         desde = maximo - 400
     hasta = min(maximo, desde + 70)
     procesados = nuevos = resumidos = 0
+    leido = ultimo
     muestra = False
     for bid in range(desde, hasta + 1):
         if quedan() < 60:
@@ -320,6 +325,7 @@ def sibom():
         h = sibom_pagina(bid)
         if not h:
             continue
+        leido = bid
         procesados += 1
         texto = limpio(h)
         mun = re.search(r"Boletines/\s*([^\n<|]+)", texto)
@@ -358,7 +364,7 @@ def sibom():
         except Exception:  # noqa: BLE001
             x["x"] = ""
     est = P.leer("robot_estado.json", {})
-    est["sibom_ultimo"] = max(hasta, int(est.get("sibom_ultimo", 0) or 0)) if procesados or hasta < maximo else maximo
+    est["sibom_ultimo"] = max(leido, ultimo)
     P.escribir("robot_estado.json", est)
     lista = sorted(items.values(), key=lambda x: (x.get("f", ""), x.get("b", 0)), reverse=True)[:2500]
     P.log("SIBOM boletines leídos:", procesados, f"({desde}-{hasta})", "normas nuevas:", nuevos, "resúmenes:", resumidos)
