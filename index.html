@@ -115,10 +115,10 @@ table.bl td:first-child,table.bl th:first-child{text-align:left}
   <button data-v="inicio" class="on"><span>🏛️</span>Inicio</button>
   <button data-v="politicos"><span>👥</span>Políticos</button>
   <button data-v="votaciones"><span>🗳️</span>Votos</button>
-  <button data-v="causas"><span>⚖️</span>Causas</button>
-  <button data-v="noticias"><span>📰</span>Noticias</button>
-  <button id="btnBuscar" data-x="1"><span>🔎</span>Buscar</button>
-  <button id="btnAjustes" data-x="1"><span>⚙</span>Ajustes</button>
+  <button data-v="pba"><span>🗺️</span>PBA</button>
+  <button data-v="causas"><span>⚖️</span>Justicia</button>
+  <button data-v="normas"><span>📜</span>Normas</button>
+  <button id="btnMas" data-x="1"><span>☰</span>Más</button>
 </nav>
 <section class="page" id="pg1"></section>
 <section class="page" id="pg2"></section>
@@ -152,12 +152,13 @@ async function cargar(nombre, defecto){
 }
 async function init(){
   $("#main").innerHTML = '<div class="empty">Cargando datos…</div>';
-  const [leg, fun, vot, not, nov, cau, est, res] = await Promise.all([
+  const [leg, fun, vot, not, nov, cau, est, res, ints, ords, scb, bol] = await Promise.all([
     cargar("legisladores.json",{lista:[]}), cargar("funcionarios.json",{lista:[]}),
     cargar("votaciones.json",{leg:[],actas:[]}), cargar("noticias.json",{por:{},portada:[]}),
-    cargar("novedades.json",{items:[]}), cargar("causas.json",{lista:[]}), cargar("estado.json",{}), cargar("resumenes.json",{items:{}})
+    cargar("novedades.json",{items:[]}), cargar("causas.json",{lista:[]}), cargar("estado.json",{}), cargar("resumenes.json",{items:{}}),
+    cargar("intendentes.json",{lista:[]}), cargar("ordenanzas.json",{items:[]}), cargar("scba.json",{items:[]}), cargar("boletin.json",{items:[]})
   ]);
-  D.leg = leg.lista||[]; D.fun = fun.lista||[]; D.vot = vot; D.not = not; D.nov = nov; D.estado = est; D.res = Object.assign({}, res.items||{}, LS.get("resLocales",{}));
+  D.leg = leg.lista||[]; D.fun = fun.lista||[]; D.vot = vot; D.not = not; D.nov = nov; D.estado = est; D.ints = LS.get("intLocales", null) || ints.lista||[]; D.ords = ords.items||[]; D.scba = scb.items||[]; D.bol = bol.items||[]; D.res = Object.assign({}, res.items||{}, LS.get("resLocales",{}));
   D.causas = (cau.lista||[]).concat(LS.get("causasLocales", []).map(c=>({...c, local:true})));
   D.funLocal = LS.get("funLocales", null);
   if(D.funLocal) D.fun = D.funLocal;
@@ -167,6 +168,7 @@ async function init(){
 function armar(){
   P = {};
   for(const f of D.fun) P[f.id] = {...f, k: f.tipo, nombre: (f.no+" "+f.ap).trim()};
+  for(const f of D.ints) P[f.id] = {...f, tipo:"intendente", k:"intendente", nombre: (f.no+" "+f.ap).trim(), o: 500};
   for(const l of D.leg) P[l.id] = {...l, k: l.c==="D"?"diputado":"senador", nombre:(l.no+" "+l.ap).trim(), cargo: l.c==="D"? "Diputado/a nacional":"Senador/a nacional"};
   // índices de votos
   VLEG = (D.vot.leg||[]).map((l,i)=>({...l, i, votos:[], A:0,N:0,B:0,X:0,P:0, reb:0, conBloque:0, compar:0}));
@@ -273,11 +275,11 @@ function route(){
   }
   const habiaPagina = abierta("#pg1");
   cerrarPaginas();
-  const nueva = ["inicio","politicos","votaciones","causas","noticias"].includes(v)? v : "inicio";
+  const nueva = ["inicio","politicos","votaciones","pba","causas","normas","noticias"].includes(v)? v : "inicio";
   if(habiaPagina && nueva===vista && $("#main").children.length) return;
   vista = nueva;
   nav.querySelectorAll("button[data-v]").forEach(b=>b.classList.toggle("on", b.dataset.v===vista));
-  ({inicio:vInicio, politicos:vPoliticos, votaciones:vVotaciones, causas:vCausas, noticias:vNoticias})[vista]();
+  ({inicio:vInicio, politicos:vPoliticos, votaciones:vVotaciones, pba:vPBA, causas:vCausas, normas:vNormas, noticias:vNoticias})[vista]();
   window.scrollTo(0,0);
 }
 function cerrarPaginas(){ document.querySelectorAll(".page").forEach(p=>p.classList.remove("on")); document.body.style.overflow=""; PG1KEY=""; PG2KEY=""; }
@@ -303,6 +305,8 @@ function vInicio(){
       <button class="qa" onclick="filtroPol('gobernador')"><b>${cnt("gobernador")}</b><span>🗺️ Gobernadores</span></button>
       <button class="qa" onclick="filtroPol('diputado')"><b>${cnt("diputado")}</b><span>🪑 Diputados</span></button>
       <button class="qa" onclick="filtroPol('senador')"><b>${cnt("senador")}</b><span>🏛 Senadores</span></button>
+      <button class="qa" onclick="location.hash='pba'"><b>${cnt("intendente")}</b><span>🗺️ Intendentes bonaerenses</span></button>
+      <button class="qa" onclick="location.hash='noticias'"><b>📰</b><span>Todas las noticias</span></button>
     </div>
     <h2>🗳️ Últimas votaciones</h2>
     <div class="card list">${actas.slice(0,6).map(itemActa).join("") || '<div class="empty">Cuando corra el robot aparecen las votaciones de Diputados y del Senado.</div>'}
@@ -310,6 +314,13 @@ function vInicio(){
     <h2>⚖️ Movimientos judiciales en los titulares</h2>
     <div class="warn">Detectado automáticamente en titulares de noticias. No es un dato judicial confirmado: abrí la nota y revisá si la persona está acusada o es quien denuncia.</div>
     <div class="card">${judAll.map(x=>noticia(x,true)).join("") || '<div class="empty">Sin señales todavía.</div>'}</div>
+    <h2>📜 Normas nacionales recientes</h2>
+    <div class="card list">${bolDestacadas().slice(0,5).map(itemBol).join("") || '<div class="empty">Cuando corra el robot aparecen las leyes y decretos del Boletín Oficial.</div>'}
+    <div style="text-align:center;padding-top:8px"><a href="#normas">Ver todas →</a></div></div>
+    <h2>🗺️ Últimas ordenanzas bonaerenses</h2>
+    <div class="card list">${D.ords.filter(o=>o.k==="ordenanza").slice(0,5).map(o=>itemOrd(o,true)).join("") || '<div class="empty">Cuando corra el robot aparecen las ordenanzas de los boletines municipales.</div>'}</div>
+    <h2>🏛️ Fallos de la Suprema Corte bonaerense</h2>
+    <div class="card list">${D.scba.slice(0,4).map(itemScba).join("") || '<div class="empty">Sin fallos todavía.</div>'}</div>
     <h2>📰 Portada política</h2>
     <div class="card">${(D.not.portada||[]).slice(0,8).map(x=>noticia(x)).join("") || '<div class="empty">Sin noticias todavía.</div>'}</div>`;
 }
@@ -328,7 +339,7 @@ function itemActa(a){
 let FP = {k: LS.get("fk","todos"), q:"", bl:"", pr:""};
 function filtroPol(k){ FP.k=k; LS.set("fk",k); location.hash="politicos"; if(vista==="politicos") vPoliticos(); }
 function vPoliticos(){
-  const tipos = [["todos","Todos"],["ejecutivo","Ejecutivo"],["gobernador","Gobernadores"],["diputado","Diputados"],["senador","Senadores"],["ex","Ex legisladores"]];
+  const tipos = [["todos","Todos"],["ejecutivo","Ejecutivo"],["gobernador","Gobernadores"],["diputado","Diputados"],["senador","Senadores"],["intendente","Intendentes PBA"],["ex","Ex legisladores"]];
   const base = Object.values(P).filter(p=> FP.k==="todos"? !p.ex : FP.k==="ex"? p.ex : (p.k===FP.k && !p.ex));
   const bls = [...new Set(base.map(p=>p.bl).filter(Boolean))].sort();
   const prs = [...new Set(base.map(p=>p.pr).filter(Boolean))].sort();
@@ -359,7 +370,7 @@ function itemPersona(p){
   const pres = l && l.votos.length? Math.round((1-l.X/l.votos.length)*100)+"% presente" : "";
   return `<div class="item" style="cursor:pointer" onclick="location.hash='p/${encodeURIComponent(p.id)}'">${avatar(p)}
     <div class="grow"><div class="ellip" style="font-weight:600">${esc(p.nombre)}</div>
-    <div class="small muted ellip">${esc(p.k==="ejecutivo"||p.k==="gobernador"? p.cargo : [p.bl,p.pr].filter(Boolean).join(" · "))}</div></div>
+    <div class="small muted ellip">${esc(p.k==="ejecutivo"||p.k==="gobernador"? p.cargo : p.k==="intendente"? p.m+" · "+(p.bl||"") : [p.bl,p.pr].filter(Boolean).join(" · "))}</div></div>
     <div style="text-align:right">${nc?`<span class="chip">⚖️ ${nc}</span>`:""}<div class="tiny">${pres}</div></div></div>`;
 }
 
@@ -372,18 +383,20 @@ function abrirPersona(id){
     <div class="row" style="margin-top:8px">${avatar(p,true)}<div class="grow">
       <h1 style="font-size:24px;line-height:1.15">${esc(p.nombre)}</h1>
       <div class="muted small">${esc(p.cargo||"")}</div>
-      <div class="small" style="margin-top:4px">${[p.bl,p.pr].filter(Boolean).map(esc).join(" · ")}${p.ini?` · mandato ${p.ini.slice(0,4)}–${(p.fin||"").slice(0,4)}`:""}</div>
+      <div class="small" style="margin-top:4px">${[p.bl, p.k==="intendente"? (p.sec? p.sec+" sección electoral":"") : p.pr].filter(Boolean).map(esc).join(" · ")}${p.ini?` · mandato ${p.ini.slice(0,4)}–${(p.fin||"").slice(0,4)}`:""}</div>
       ${p.v===false?'<div class="tiny">⚠️ Cargo a confirmar (cargado a mano)</div>':""}
     </div></div>
     <div id="fcont"></div>`, 1,
-    `${l?'<button data-t="votos"><span>🗳️</span>Votos</button>':""}<button data-t="causas"><span>⚖️</span>Causas</button><button data-t="noticias"><span>📰</span>Noticias</button><button data-t="datos"><span>ℹ️</span>Datos</button>`);
+    p.k==="intendente"? `<button data-t="noticias"><span>📰</span>Noticias</button><button data-t="ordenanzas"><span>📜</span>Ordenanzas</button><button data-t="causas"><span>⚖️</span>Justicia</button><button data-t="datos"><span>ℹ️</span>Datos</button>`
+    : `${l?'<button data-t="votos"><span>🗳️</span>Votos</button>':""}<button data-t="causas"><span>⚖️</span>Causas</button><button data-t="noticias"><span>📰</span>Noticias</button><button data-t="datos"><span>ℹ️</span>Datos</button>`);
   const tabs = pg.querySelector(".pbar"), cont = pg.querySelector("#fcont");
   const show = t=>{ tabs.querySelectorAll("button[data-t]").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); pg.scrollTop = 0;
-    cont.innerHTML = ({votos:()=>fichaVotos(p,l), causas:()=>fichaCausas(p), noticias:()=>fichaNoticias(p), datos:()=>fichaDatos(p)})[t]();
+    cont.innerHTML = ({votos:()=>fichaVotos(p,l), causas:()=>fichaCausas(p)+(p.k==="intendente"?fichaFallosMuni(p):""), noticias:()=>fichaNoticias(p), ordenanzas:()=>fichaOrdenanzas(p), datos:()=>fichaDatos(p)})[t]();
+    if(t==="ordenanzas") enganchaOrd(cont);
     if(t==="votos") enganchaVotos(p,l,cont);
   };
   tabs.addEventListener("click", e=>{ const b=e.target.closest("button[data-t]"); if(b) show(b.dataset.t); });
-  show(l? "votos" : "causas");
+  show(l? "votos" : p.k==="intendente"? "noticias" : "causas");
 }
 function fichaVotos(p,l){
   const tot = l.votos.length, pres = tot? Math.round((1-l.X/tot)*100):0;
@@ -488,7 +501,8 @@ function fichaDatos(p){
     <a class="item" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}+declaraci%C3%B3n+jurada">📄 <span class="grow">Declaraciones juradas</span>↗</a>
     <a class="item" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}+site%3Achequeado.com">✔️ <span class="grow">Chequeos de sus frases (Chequeado)</span>↗</a>
   </div>
-  ${p.tipo?`<button class="btn sec" style="width:100%" onclick="formFun('${esc(p.id)}')">✏️ Corregir cargo o datos</button>`:""}`;
+  ${p.tipo?`<button class="btn sec" style="width:100%" onclick="formFun('${esc(p.id)}')">✏️ Corregir cargo o datos</button>`:""}
+  ${p.k==="intendente"?`<div class="tiny" style="margin-top:8px">Intendente según Wikipedia (Anexo de partidos bonaerenses), revisado por el robot cada 3 horas.${p.manual?" Corregido a mano.":""}</div>`:""}`;
 }
 
 /* ---------------- VOTACIONES ---------------- */
@@ -590,13 +604,130 @@ async function explicarIA(a, el, btn){
   el.appendChild(err);
 }
 
+/* ---------------- PROVINCIA DE BUENOS AIRES ---------------- */
+const mismoMuni = (a,b) => normK(a)===normK(b);
+const ordsDe = m => D.ords.filter(o=>mismoMuni(o.m, m));
+function itemOrd(o, conMuni){
+  const ICON = {ordenanza:"📜", decreto:"🖋️", resolucion:"📄", otro:"📎"};
+  return `<a class="news" href="${esc(o.u)}" target="_blank" rel="noopener" onclick='return leer(event, ${JSON.stringify({t:o.t+(o.m?" — "+o.m:""),u:o.u,r:o.u,s:"Boletín Oficial Municipal"+(o.m?" de "+o.m:""),f:o.f||""}).replace(/'/g,"&#39;")})'>
+    <div class="small muted">${ICON[o.k]||"📎"} ${conMuni&&o.m?`<b class="hl">${esc(o.m)}</b> · `:""}${fecha(o.f)}</div>
+    <div class="t" style="font-size:15px">${esc(o.t)}</div>${o.x?`<div class="small muted" style="margin-top:3px">${esc(o.x)}</div>`:""}</a>`;
+}
+function itemScba(x){
+  return `<a class="news" href="${esc(x.u)}" target="_blank" rel="noopener" onclick='return leer(event, ${JSON.stringify({t:x.t,u:x.u,r:x.u,s:"Suprema Corte de Justicia bonaerense",f:x.f||x.visto||""}).replace(/'/g,"&#39;")})'>
+    <div class="small muted">🏛️ SCBA · ${fecha(x.f||x.visto)}</div><div class="t" style="font-size:15px">${esc(x.t)}</div></a>`;
+}
+let FM = {q:"", sec:""};
+function vPBA(){
+  const ints = D.ints.slice().sort((a,b)=>normK(a.m).localeCompare(normK(b.m)));
+  const secs = [...new Set(ints.map(i=>i.sec).filter(Boolean))].sort();
+  $("#main").innerHTML = `
+    <h2 style="margin-top:6px">🗺️ Provincia de Buenos Aires</h2>
+    <div class="small muted" style="margin:-4px 2px 8px">${ints.length} municipios: intendente, noticias, ordenanzas y fallos.</div>
+    <input id="mq" placeholder="Buscar municipio o intendente…" value="${esc(FM.q)}">
+    <div class="seg" style="margin-top:8px"><button class="${!FM.sec?"on":""}" data-s="">Todas las secciones</button>${secs.map(s=>`<button class="${FM.sec===s?"on":""}" data-s="${esc(s)}">${esc(s)} sección</button>`).join("")}</div>
+    <div class="card list" id="mlist"></div>`;
+  const pintar = ()=>{
+    const q = norm(FM.q);
+    const l = ints.filter(i=>(!FM.sec||i.sec===FM.sec) && (!q||norm(i.m+" "+i.no+" "+i.ap+" "+(i.bl||"")).includes(q)));
+    $("#mlist").innerHTML = l.map(i=>{ const p=P[i.id]||i; const no=(D.not.por[i.id]||[]).length, od=ordsDe(i.m).filter(o=>o.k==="ordenanza").length;
+      return `<div class="item" style="cursor:pointer" onclick="location.hash='p/${encodeURIComponent(i.id)}'">${avatar(p)}
+        <div class="grow"><div class="ellip" style="font-weight:700">${esc(i.m)}</div><div class="small muted ellip">${esc((i.no+" "+i.ap).trim())}${i.bl?" · "+esc(i.bl):""}</div></div>
+        <div style="text-align:right">${od?`<span class="chip">📜 ${od}</span>`:""}${no?`<div class="tiny">📰 ${no}</div>`:""}</div></div>`; }).join("")
+      || '<div class="empty">'+(ints.length?"Nada coincide.":"La lista de intendentes se carga cuando corre el robot.")+'</div>';
+  };
+  $("#mq").oninput = e=>{ FM.q=e.target.value; pintar(); };
+  $("#main").querySelector(".seg").onclick = e=>{ const b=e.target.closest("button"); if(!b) return; FM.sec=b.dataset.s; $("#main").querySelectorAll(".seg button").forEach(x=>x.classList.toggle("on",x===b)); pintar(); };
+  pintar();
+}
+function fichaOrdenanzas(p){
+  const os = ordsDe(p.m);
+  const notO = (D.not.por[p.id]||[]).filter(x=>x.o);
+  const q = encodeURIComponent('"Concejo Deliberante" "'+p.m+'" ordenanza');
+  return `<div class="seg" style="margin-top:12px" id="oseg"><button class="on" data-k="ordenanza">Ordenanzas</button><button data-k="decreto">Decretos</button><button data-k="">Todo el boletín</button></div>
+    <div class="card" id="olist" data-m="${esc(p.m)}"></div>
+    <h3 style="margin:16px 2px 4px">Concejo Deliberante en las noticias</h3>
+    <div class="card">${notO.map(x=>noticia(x)).join("") || '<div class="empty">Sin notas del Concejo en las últimas noticias.</div>'}</div>
+    <div class="tiny" style="margin:6px 2px">Las ordenanzas salen del Boletín Oficial Municipal (SIBOM). Algunos municipios publican en su propia web y no aparecen acá. <a target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}">Buscar en Google</a></div>`;
+}
+function enganchaOrd(cont){
+  const el = cont.querySelector("#olist"); if(!el) return;
+  const m = el.dataset.m;
+  const pintar = k=>{ const l = ordsDe(m).filter(o=>!k||o.k===k); el.innerHTML = l.slice(0,150).map(o=>itemOrd(o)).join("") || `<div class="empty">${D.ords.length?"No hay "+(k?k+"s":"normas")+" de "+esc(m)+" en los boletines leídos todavía.":"Las ordenanzas aparecen cuando corre el robot."}</div>`; };
+  cont.querySelector("#oseg").onclick = e=>{ const b=e.target.closest("button"); if(!b) return; cont.querySelectorAll("#oseg button").forEach(x=>x.classList.toggle("on",x===b)); pintar(b.dataset.k); };
+  pintar("ordenanza");
+}
+function fichaFallosMuni(p){
+  const k = normK(p.m);
+  const fs = D.scba.filter(x=>(" "+normK(x.t)+" ").includes(" "+k+" "));
+  return `<h3 style="margin:20px 2px 4px">Fallos de la SCBA que mencionan a ${esc(p.m)}</h3><div class="card">${fs.map(itemScba).join("") || '<div class="empty">Ninguno entre los fallos destacados leídos.</div>'}</div>`;
+}
+
+/* ---------------- NORMAS ---------------- */
+let FNo = {v:"nacion", tp:"", q:"", m:""};
+const esDestacada = x => /^(ley|decreto|decision)/i.test(normK(x.tp||x.n));
+const bolDestacadas = () => D.bol.filter(esDestacada);
+function itemBol(x){
+  const q = encodeURIComponent((x.n||"")+" site:argentina.gob.ar/normativa OR site:servicios.infoleg.gob.ar");
+  return `<div class="item" style="display:block"><a class="news" style="border:0;padding:0" href="${esc(x.u)}" target="_blank" rel="noopener" onclick='return leer(event, ${JSON.stringify({t:(x.n||"")+(x.t?" — "+x.t:""),u:x.u,r:x.u,s:"Boletín Oficial"+(x.o?" · "+x.o:""),f:x.f}).replace(/'/g,"&#39;")})'>
+    <div class="small muted">${fecha(x.f)}${x.o?" · "+esc(x.o):""}</div>
+    <div class="t" style="font-size:15.5px"><b>${esc(x.n)}</b></div>${x.t?`<div class="small" style="margin-top:2px">${esc(x.t)}</div>`:""}</a>
+    <div class="tiny" style="margin-top:4px"><a target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}">Ver en Infoleg ↗</a></div></div>`;
+}
+function vNormas(){
+  const tipos = [["","Leyes y decretos"],["ley","Leyes"],["decreto","Decretos"],["decision","Decisiones adm."],["resolucion","Resoluciones"],["todo","Todo"]];
+  const munis = [...new Set(D.ords.map(o=>o.m).filter(Boolean))].sort((a,b)=>normK(a).localeCompare(normK(b)));
+  $("#main").innerHTML = `
+    <div class="seg" style="margin-top:4px"><button class="${FNo.v==="nacion"?"on":""}" onclick="FNo.v='nacion';vNormas()">🇦🇷 Nación (Boletín Oficial)</button><button class="${FNo.v==="pba"?"on":""}" onclick="FNo.v='pba';vNormas()">🗺️ Ordenanzas PBA</button></div>
+    ${FNo.v==="nacion"? `<div class="seg">${tipos.map(([k,t])=>`<button class="${FNo.tp===k?"on":""}" onclick="FNo.tp='${k}';vNormas()">${t}</button>`).join("")}</div>`
+      : `<select id="nm"><option value="">Todos los municipios (${munis.length})</option>${munis.map(m=>`<option ${m===FNo.m?"selected":""}>${esc(m)}</option>`).join("")}</select>`}
+    <input id="nq" style="margin-top:8px" placeholder="Buscar: tema, número, organismo…" value="${esc(FNo.q)}">
+    <div id="ncnt" class="tiny" style="margin:10px 2px 0"></div><div class="card list" id="nlist2"></div>
+    <div class="tiny" style="margin:6px 2px">${FNo.v==="nacion"?"Primera sección del Boletín Oficial: es lo que después carga Infoleg. El robot la lee cada 3 horas.":"Boletines oficiales municipales publicados en el SIBOM de la Provincia. Debajo de cada ordenanza va lo que dice su artículo 1."}</div>`;
+  const pintar = ()=>{
+    const q = norm(FNo.q);
+    let l, html;
+    if(FNo.v==="nacion"){
+      l = D.bol.filter(x=> (FNo.tp==="todo" || (FNo.tp? normK(x.tp||x.n).startsWith(FNo.tp) : esDestacada(x))) && (!q||norm(x.n+" "+x.o+" "+x.t).includes(q)));
+      html = l.slice(0,200).map(itemBol).join("");
+    } else {
+      l = D.ords.filter(o=>(!FNo.m||o.m===FNo.m) && (!q||norm(o.t+" "+o.m+" "+(o.x||"")).includes(q)));
+      html = l.slice(0,200).map(o=>itemOrd(o,true)).join("");
+    }
+    $("#ncnt").textContent = l.length+" normas";
+    $("#nlist2").innerHTML = html || '<div class="empty">'+((FNo.v==="nacion"?D.bol:D.ords).length?"Nada con ese filtro.":"Aparecen cuando corre el robot.")+'</div>';
+  };
+  $("#nq").oninput = e=>{ FNo.q=e.target.value; pintar(); };
+  if($("#nm")) $("#nm").onchange = e=>{ FNo.m=e.target.value; pintar(); };
+  pintar();
+}
+
+/* ---------------- MÁS ---------------- */
+$("#btnMas").onclick = ()=>{
+  dialogo(`<h3>Más</h3><div class="grid2" style="margin-top:12px">
+    <button class="qa" onclick="cerrarDlg();location.hash='noticias'"><b>📰</b><span>Noticias</span></button>
+    <button class="qa" onclick="cerrarDlg();location.hash='buscar'"><b>🔎</b><span>Buscar</span></button>
+    <button class="qa" onclick="cerrarDlg();abrirAjustes()"><b>⚙</b><span>Ajustes</span></button>
+    <button class="qa" onclick="cerrarDlg();info()"><b>ℹ️</b><span>Cómo funciona</span></button></div>
+    <button class="btn sec" style="width:100%;margin-top:12px" onclick="cerrarDlg()">Cerrar</button>`);
+};
+
 /* ---------------- CAUSAS ---------------- */
-let FC = {e:"", j:""};
+let FC = {e:"", j:"", v:""};
 function vCausas(){
   const cs = D.causas.slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||""));
   const sen = todasSenales();
   const tiposJ = [...new Set(sen.map(s=>s.j))];
-  $("#main").innerHTML = `
+  const tabsJ = `<div class="seg" style="margin-top:4px"><button class="${FC.v!=="scba"?"on":""}" onclick="FC.v='';vCausas()">⚖️ Causas y señales</button><button class="${FC.v==="scba"?"on":""}" onclick="FC.v='scba';vCausas()">🏛️ Fallos SCBA (${D.scba.length})</button></div>`;
+  if(FC.v==="scba"){
+    $("#main").innerHTML = tabsJ + `<h2>🏛️ Suprema Corte de Justicia bonaerense</h2>
+      <div class="tiny" style="margin:-4px 2px 6px">Sentencias destacadas que publica la SCBA. Al tocar una se abre la sentencia en modo lector.</div>
+      <input id="sq" placeholder="Buscar: municipio, tema, carátula…"><div class="card list" id="slist" style="margin-top:8px"></div>
+      <div class="small" style="text-align:center"><a target="_blank" rel="noopener" href="https://www.scba.gov.ar/paginas.asp?id=47359">Todas las sentencias en el sitio de la SCBA ↗</a></div>`;
+    const pintar = ()=>{ const q=norm($("#sq").value); $("#slist").innerHTML = D.scba.filter(x=>!q||norm(x.t).includes(q)).slice(0,150).map(itemScba).join("") || '<div class="empty">'+(D.scba.length?"Nada coincide.":"Aparecen cuando corre el robot.")+'</div>'; };
+    $("#sq").oninput = pintar; pintar(); return;
+  }
+  $("#main").innerHTML = tabsJ + `
     <h2>⚖️ Causas verificadas</h2>
     <div class="tiny" style="margin:-4px 2px 6px">Cargadas a mano con fuente. Las estados van de denuncia a condena firme; hasta la condena firme rige la presunción de inocencia.</div>
     <div class="seg"><button class="${!FC.e?"on":""}" onclick="FC.e='';vCausas()">Todas (${cs.length})</button>${ESTADOS.filter(([k])=>cs.some(c=>c.estado===k)).map(([k,t])=>`<button class="${FC.e===k?"on":""}" onclick="FC.e='${k}';vCausas()">${t}</button>`).join("")}</div>
@@ -680,7 +811,7 @@ async function abrirLector(){
 }
 
 /* ---------------- BUSCADOR ---------------- */
-$("#btnBuscar").onclick = ()=>{ location.hash = "buscar"; };
+
 function abrirBuscar(){
   const pg = pagina(`<input id="gq" placeholder="Político, ley, provincia…" style="margin-top:10px" autofocus><div id="gres"></div>`);
   const inp = pg.querySelector("#gq"); setTimeout(()=>inp.focus(),250);
@@ -751,6 +882,7 @@ async function guardarCausa(c, local){
   }catch(e){ toast("No se pudo guardar: "+e.message); }
 }
 function formFun(id){
+  if(String(id).startsWith("m:")) return formInt(id);
   const f = D.fun.find(x=>x.id===id) || {id:"f:nuevo"+Date.now().toString(36), tipo:"ejecutivo", no:"", ap:"", cargo:"", bl:"", pr:"", v:true, o:50};
   dialogo(`<h3>${D.fun.some(x=>x.id===id)?"Corregir":"Agregar"} funcionario</h3>
     <label class="f">Tipo</label><select id="ft"><option value="ejecutivo" ${f.tipo==="ejecutivo"?"selected":""}>Ejecutivo nacional</option><option value="gobernador" ${f.tipo==="gobernador"?"selected":""}>Gobernador/a</option></select>
@@ -772,8 +904,26 @@ function formFun(id){
   if($("#fb")) $("#fb").onclick = ()=>{ if(confirm("¿Sacar de la lista?")) guardar(true); };
 }
 
+function formInt(id){
+  const f = D.ints.find(x=>x.id===id); if(!f) return;
+  dialogo(`<h3>Corregir intendente de ${esc(f.m)}</h3>
+    <div class="grid2"><div><label class="f">Nombre</label><input id="fno" value="${esc(f.no)}"></div><div><label class="f">Apellido</label><input id="fap" value="${esc(f.ap)}"></div></div>
+    <label class="f">Espacio / partido</label><input id="fbl" value="${esc(f.bl||"")}">
+    <div class="tiny" style="margin-top:6px">Queda marcado como corrección manual: el robot no lo pisa con Wikipedia.</div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="fg">Guardar</button><button class="btn sec" onclick="cerrarDlg()">Cancelar</button></div>`);
+  $("#fg").onclick = async ()=>{
+    const n = {...f, no:$("#fno").value.trim(), ap:$("#fap").value.trim(), bl:$("#fbl").value.trim(), manual:1};
+    const aplicar = l => l.map(x=>x.id===n.id? n : x);
+    try{
+      if(GH.token()){ await GH.editar("data/intendentes.json", d=>({...d, lista: aplicar(d.lista||[])}), "Corregir intendente de "+n.m+" desde la app"); LS.set("intLocales", null); }
+      else LS.set("intLocales", aplicar(D.ints));
+      D.ints = aplicar(D.ints); armar(); cerrarDlg(); toast(GH.token()?"Guardado en GitHub ✓":"Guardado en este celu"); abrirPersona(n.id);
+    }catch(e){ toast("No se pudo guardar: "+e.message); }
+  };
+}
+
 /* ---------------- AJUSTES / INFO ---------------- */
-$("#btnAjustes").onclick = ()=>{
+function abrirAjustes(){
   const t = GH.token();
   dialogo(`<h3>⚙ Ajustes</h3>
     <div class="card"><b>Conectar GitHub</b><div class="small muted" style="margin:4px 0 8px">Sirve para guardar causas y corregir funcionarios directo en la app, y para pedirle al robot que corra ya. La clave queda solo en este celu.</div>
@@ -810,6 +960,9 @@ function info(){
     <p><b>Votaciones y legisladores:</b> el robot baja cada 3 horas las actas nominales de Diputados y del Senado desde la API pública <a href="https://argentinadatos.com" target="_blank" rel="noopener">ArgentinaDatos</a>, que toma las actas oficiales de cada cámara. Desde ${fecha(D.vot.desde||"2025-01-01")}.</p>
     <p><b>Presentismo:</b> votaciones en las que no figuró como ausente, sobre el total de las que tuvo. <b>Vota como su bloque:</b> en las votaciones donde su bloque votó mayoritariamente (60% o más) en un sentido, cuántas veces votó igual. Se usa el bloque actual.</p>
     <p><b>Ejecutivo y gobernadores:</b> lista cargada a mano el 29/11/2026 (Chequeado y Wikipedia). Los marcados “a confirmar” conviene revisarlos. Se corrige desde la ficha.</p>
+    <p><b>Provincia de Buenos Aires:</b> intendentes de los 135 municipios (Wikipedia, cruzada con el listado oficial de municipios), noticias de cada municipio y su Concejo Deliberante, y ordenanzas, decretos y resoluciones de los boletines oficiales municipales del SIBOM.</p>
+    <p><b>Fallos:</b> sentencias destacadas de la Suprema Corte de Justicia bonaerense (scba.gov.ar).</p>
+    <p><b>Normas nacionales:</b> primera sección del Boletín Oficial (leyes, decretos, decisiones administrativas, resoluciones), que es lo que después carga Infoleg.</p>
     <p><b>Noticias:</b> Google Noticias, por persona. El robot pasa por todos en tandas (Ejecutivo y gobernadores siempre, legisladores de a 60).</p>
     <p><b>Señales judiciales:</b> palabras como “procesado”, “sobreseído” o “condena” en el titular. Es automático y puede equivocarse: no dice si la persona es la acusada.</p>
     <p><b>Causas verificadas:</b> las cargás vos, siempre con link a la fuente y con el estado procesal. Solo una condena firme es una condena.</p>

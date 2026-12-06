@@ -33,14 +33,24 @@ def limpio(s):
     return re.sub(r"[ \t\r\f\v]+", " ", s).strip()
 
 
+LIMITE = [0.0]
+
+
+def quedan():
+    return LIMITE[0] - time.time()
+
+
 def correr(modulo):
     global P
     P = modulo
-    for nombre, fn in (("intendentes", intendentes), ("scba", scba), ("boletin", boletin), ("sibom", sibom)):
+    for nombre, fn, seg in (("intendentes", intendentes, 90), ("scba", scba, 60), ("boletin", boletin, 60), ("sibom", sibom, 300)):
+        t0 = time.time()
+        LIMITE[0] = t0 + seg
         try:
             fn()
         except Exception as e:  # noqa: BLE001
             P.log(f"ERROR {nombre}:", str(e)[:250])
+        P.log(f"[{nombre}] {time.time() - t0:.0f} s")
 
 
 # ------------------------------------------------------------------ intendentes
@@ -70,7 +80,7 @@ def wiki_limpio(c):
 
 def municipios_oficiales():
     url = "https://apis.datos.gob.ar/georef/api/municipios?provincia=06&max=200&campos=id,nombre"
-    data = json.loads(P.http(url).decode("utf-8"))
+    data = json.loads(P.http(url, intentos=2, timeout=20).decode("utf-8"))
     return [m["nombre"] for m in data.get("municipios", [])]
 
 
@@ -88,7 +98,7 @@ def intendentes():
         try:
             url = "https://es.wikipedia.org/w/api.php?" + urllib.parse.urlencode(
                 {"action": "parse", "page": titulo, "prop": "wikitext", "format": "json", "redirects": 1, "formatversion": 2})
-            wt = json.loads(P.http(url).decode("utf-8")).get("parse", {}).get("wikitext", "")
+            wt = json.loads(P.http(url, intentos=2, timeout=20).decode("utf-8")).get("parse", {}).get("wikitext", "")
         except Exception as e:  # noqa: BLE001
             P.log("Wikipedia", titulo, "ERROR", str(e)[:120])
             continue
@@ -141,7 +151,7 @@ def scba():
     nuevos = 0
     for pg in (1, 2):
         url = "https://www.scba.gov.ar/novedades.asp?id=1&clase=2" + (f"&pg={pg}" if pg > 1 else "")
-        h = txt(P.http(url))
+        h = txt(P.http(url, intentos=2, timeout=25))
         anclas = list(re.finditer(r'<a[^>]+href="([^"]*descarga\.asp\?id=(\d+)[^"]*)"[^>]*>(.*?)</a>', h, re.S | re.I))
         if pg == 1:
             P.log("SCBA anclas:", len(anclas))
@@ -178,7 +188,7 @@ TIPOS_BO = re.compile(r"^(Ley|Decreto|Decisi[oó]n Administrativa|Resoluci[oó]n
 def boletin():
     previo = P.leer("boletin.json", {"items": []})
     items = {x["u"]: x for x in previo.get("items", [])}
-    h = txt(P.http("https://www.boletinoficial.gob.ar/seccion/primera"))
+    h = txt(P.http("https://www.boletinoficial.gob.ar/seccion/primera", intentos=2, timeout=25))
     anclas = list(re.finditer(r'<a[^>]+href="([^"]*/detalleAviso/primera/(\d+)/(\d{8})[^"]*)"[^>]*>(.*?)</a>', h, re.S | re.I))
     P.log("Boletín anclas:", len(anclas))
     if anclas:
@@ -211,8 +221,10 @@ SIBOM = "https://sibom.slyt.gba.gob.ar"
 
 
 def sibom_pagina(bid):
+    if quedan() < 0:
+        raise TimeoutError("se acabó el tiempo de SIBOM")
     try:
-        h = txt(P.http(f"{SIBOM}/bulletins/{bid}", intentos=1, timeout=25))
+        h = txt(P.http(f"{SIBOM}/bulletins/{bid}", intentos=1, timeout=12))
     except Exception:  # noqa: BLE001
         return None
     if "Boletines/" not in h and "/contents/" not in h:
@@ -229,6 +241,11 @@ def sibom():
     datos = P.leer("ordenanzas.json", {"items": []})
     items = {x["u"]: x for x in datos.get("items", [])}
     ultimo = int(est.get("sibom_ultimo", 15852))
+    try:
+        P.http(f"{SIBOM}/bulletins/{ultimo}", intentos=1, timeout=15)
+    except Exception as e:  # noqa: BLE001
+        P.log("SIBOM no responde desde el robot:", str(e)[:150])
+        return
     # buscar el último boletín publicado (galope + búsqueda binaria)
     lo, paso = ultimo, 32
     while paso <= 4096 and sibom_existe(lo + paso):
@@ -250,6 +267,9 @@ def sibom():
     procesados = nuevos = resumidos = 0
     muestra = False
     for bid in range(desde, hasta + 1):
+        if quedan() < 60:
+            hasta = bid - 1
+            break
         h = sibom_pagina(bid)
         if not h:
             continue
@@ -279,12 +299,12 @@ def sibom():
         time.sleep(0.4)
     # resumen: qué dice el artículo 1 de las ordenanzas nuevas
     for x in sorted(items.values(), key=lambda x: x.get("f", ""), reverse=True):
-        if resumidos >= 45:
+        if resumidos >= 45 or quedan() < 15:
             break
         if x["k"] != "ordenanza" or "x" in x:
             continue
         try:
-            t = limpio(txt(P.http(x["u"], intentos=1, timeout=25)))
+            t = limpio(txt(P.http(x["u"], intentos=1, timeout=12)))
             m = re.search(r"ART[ÍI]CULO\s*1\s*[°º]?\s*[.:\-–)]*\s*(.{20,500}?)(?=ART[ÍI]CULO\s*2|$)", t, re.S | re.I)
             x["x"] = re.sub(r"\s+", " ", m.group(1)).strip()[:350] if m else ""
             resumidos += 1
