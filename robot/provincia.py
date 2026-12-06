@@ -103,6 +103,7 @@ def intendentes():
             P.log("Wikipedia", titulo, "ERROR", str(e)[:120])
             continue
         vistos = set()
+        filas_mun = {}
         for fila in re.split(r"\n\|-", wt):
             celdas = []
             for linea in fila.split("\n"):
@@ -120,6 +121,7 @@ def intendentes():
                     inte = (m.group(1).strip(), m.group(2).strip())
                     break
             if not inte:
+                filas_mun[mun] = celdas
                 continue
             sec = next((c for c in celdas if re.match(r"^\d+\.?\s*ª?$|^\d\.ª$|^Capital$", c)), "")
             no, ap = partir_nombre(inte[0])
@@ -137,6 +139,13 @@ def intendentes():
         return
     faltan = [m for m in oficiales if m not in {x["m"] for x in lista}]
     P.log("Intendentes:", len(lista), "desde", titulo_ok, "| sin dato:", ", ".join(faltan[:10]))
+    for m in faltan:
+        if m in filas_mun:
+            P.log("Fila sin intendente reconocido:", m, json.dumps(filas_mun[m], ensure_ascii=False)[:300])
+        viejo = next((x for x in previo.get("lista", []) if x.get("m") == m and x.get("ap") not in ("", "(sin dato)")), None)
+        lista.append(viejo or {"id": "m:" + P.norm(m).replace(",", "").replace(" ", "-"), "tipo": "intendente", "m": m,
+                               "no": "", "ap": "", "bl": "", "sec": "", "cargo": f"Intendente/a de {m}", "pr": "Buenos Aires",
+                               "sin_dato": 1})
     # correcciones manuales hechas desde la app
     manual = {x["id"]: x for x in previo.get("lista", []) if x.get("manual")}
     lista = [manual.get(x["id"], x) for x in lista] + [x for i, x in manual.items() if i not in {y["id"] for y in lista}]
@@ -210,6 +219,29 @@ def boletin():
         items[u] = {"u": u, "f": f"{f[:4]}-{f[4:6]}-{f[6:]}", "n": norma or (partes[0][:120]), "o": organismo[:150],
                     "t": resumen, "tp": tipo, "id": a.group(2),
                     "num": (num.group(1) or num.group(3) or "").replace(".", "") if num else ""}
+    det = 0
+    for x in sorted(items.values(), key=lambda x: x["f"], reverse=True):
+        if det >= 20 or quedan() < 10:
+            break
+        if x.get("tp", "").lower() not in ("ley", "decreto", "decisión administrativa", "decision administrativa") or x.get("det"):
+            continue
+        try:
+            cuerpo = limpio(txt(P.http(x["u"], intentos=1, timeout=20)))
+            cuerpo = re.sub(r"[ \t]+", " ", cuerpo)
+            res = ""
+            m = re.search(r"(DECTO|DNU|DECAD|LEY)-\d{4}-[\w#-]+\s*-\s*([^\n]{10,400})", cuerpo)
+            if m:
+                res = m.group(2)
+            m2 = re.search(r"(?:Ley:|LEY:|DECRETA:|DECIDE:)\s*(?:ART[ÍI]CULO\s*1\s*[°º]?\s*[.:\-–]*)?\s*(.{20,400}?)(?=ART[ÍI]CULO\s*2|\n\n|$)", cuerpo, re.S)
+            if m2:
+                res = (res + " " if res else "") + re.sub(r"\s+", " ", m2.group(1)).strip()
+            x["t"] = (res or x["t"])[:450]
+            x["det"] = 1
+            det += 1
+            time.sleep(0.5)
+        except Exception as e:  # noqa: BLE001
+            P.log("Boletín detalle ERROR:", str(e)[:100])
+            x["det"] = 1
     lista = sorted(items.values(), key=lambda x: (x["f"], int(x.get("id", 0))), reverse=True)[:600]
     P.log("Boletín normas:", len(lista), "nuevas:", nuevos)
     if lista:
@@ -234,6 +266,21 @@ def sibom_pagina(bid):
 
 def sibom_existe(bid):
     return any(sibom_pagina(bid + k) for k in range(3))
+
+
+def titulo_norma(t):
+    t = re.sub(r"\s+", " ", t or "").strip()
+    mnum = re.match(r"^([A-Za-zÁÉÍÓÚáéíóú ]{3,40}?\s+N\s?[º°o]?\.?\s*[\d][\d./\-]*(?:/\d+)?)", t)
+    if mnum:
+        t = mnum.group(1)
+    corte = re.search(r"\s(Publicad[oa]|V\s?I\s?S\s?T\s?O|CONSIDERANDO|[A-ZÁÉÍÓÚ][a-záéíóú .]+,\s*\d{1,2}/\d{1,2}/\d{4})", t)
+    if corte and corte.start() > 5:
+        t = t[:corte.start()]
+    t = t.strip(" -–:.")[:140]
+    p = P.norm(t.split(" ")[0]) if t else ""
+    k = ("ordenanza" if p.startswith("ordenanza") else "decreto" if p.startswith("decreto")
+         else "resolucion" if p.startswith("resolucion") else "otro")
+    return t, k
 
 
 def sibom():
@@ -292,11 +339,10 @@ def sibom():
             if u in items:
                 continue
             nuevos += 1
-            items[u] = {"u": u, "m": mun, "t": t[:200], "f": fecha, "b": bid,
-                        "k": "ordenanza" if re.search(r"ordenanza", t, re.I) else
-                             "decreto" if re.search(r"decreto", t, re.I) else
-                             "resolucion" if re.search(r"resoluci", t, re.I) else "otro"}
+            items[u] = {"u": u, "m": mun, "t": t[:300], "f": fecha, "b": bid}
         time.sleep(0.4)
+    for x in items.values():          # título corto y tipo según la primera palabra
+        x["t"], x["k"] = titulo_norma(x["t"])
     # resumen: qué dice el artículo 1 de las ordenanzas nuevas
     for x in sorted(items.values(), key=lambda x: x.get("f", ""), reverse=True):
         if resumidos >= 45 or quedan() < 15:

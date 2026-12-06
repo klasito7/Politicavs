@@ -594,7 +594,7 @@ def consulta(p):
     if p.get("tipo") == "intendente":
         m = p["m"]
         return (f'"Municipio de {m}" OR "Municipalidad de {m}" OR "Concejo Deliberante de {m}" '
-                f'OR "intendente de {m}" OR "intendenta de {m}" OR "{n}"')
+                f'OR "intendente de {m}" OR "intendenta de {m}"' + (f' OR "{n}"' if n.strip() else ""))
     if p.get("tipo") in ("ejecutivo", "gobernador"):
         return f'"{n}"'
     rol = "(diputado OR diputada)" if p.get("c") == "D" else "(senador OR senadora)"

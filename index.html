@@ -168,7 +168,7 @@ async function init(){
 function armar(){
   P = {};
   for(const f of D.fun) P[f.id] = {...f, k: f.tipo, nombre: (f.no+" "+f.ap).trim()};
-  for(const f of D.ints) P[f.id] = {...f, tipo:"intendente", k:"intendente", nombre: (f.no+" "+f.ap).trim(), o: 500};
+  for(const f of D.ints) P[f.id] = {...f, tipo:"intendente", k:"intendente", nombre: (f.no+" "+f.ap).trim() || "Intendencia de "+f.m, o: 500, ...((f.no||f.ap)? {} : {no:f.m, ap:f.m.split(" ").slice(-1)[0]})};
   for(const l of D.leg) P[l.id] = {...l, k: l.c==="D"?"diputado":"senador", nombre:(l.no+" "+l.ap).trim(), cargo: l.c==="D"? "Diputado/a nacional":"Senador/a nacional"};
   // índices de votos
   VLEG = (D.vot.leg||[]).map((l,i)=>({...l, i, votos:[], A:0,N:0,B:0,X:0,P:0, reb:0, conBloque:0, compar:0}));
@@ -615,7 +615,7 @@ function itemOrd(o, conMuni){
 }
 function itemScba(x){
   return `<a class="news" href="${esc(x.u)}" target="_blank" rel="noopener" onclick='return leer(event, ${JSON.stringify({t:x.t,u:x.u,r:x.u,s:"Suprema Corte de Justicia bonaerense",f:x.f||x.visto||""}).replace(/'/g,"&#39;")})'>
-    <div class="small muted">🏛️ SCBA · ${fecha(x.f||x.visto)}</div><div class="t" style="font-size:15px">${esc(x.t)}</div></a>`;
+    <div class="small muted">🏛️ SCBA · ${fecha(x.f||x.visto)}</div><div class="t" style="font-size:15px">${esc(x.t.length>240? x.t.slice(0,240)+"…" : x.t)}</div></a>`;
 }
 let FM = {q:"", sec:""};
 function vPBA(){
@@ -632,7 +632,7 @@ function vPBA(){
     const l = ints.filter(i=>(!FM.sec||i.sec===FM.sec) && (!q||norm(i.m+" "+i.no+" "+i.ap+" "+(i.bl||"")).includes(q)));
     $("#mlist").innerHTML = l.map(i=>{ const p=P[i.id]||i; const no=(D.not.por[i.id]||[]).length, od=ordsDe(i.m).filter(o=>o.k==="ordenanza").length;
       return `<div class="item" style="cursor:pointer" onclick="location.hash='p/${encodeURIComponent(i.id)}'">${avatar(p)}
-        <div class="grow"><div class="ellip" style="font-weight:700">${esc(i.m)}</div><div class="small muted ellip">${esc((i.no+" "+i.ap).trim())}${i.bl?" · "+esc(i.bl):""}</div></div>
+        <div class="grow"><div class="ellip" style="font-weight:700">${esc(i.m)}</div><div class="small muted ellip">${esc((i.no+" "+i.ap).trim()||"Intendente: sin dato")}${i.bl?" · "+esc(i.bl):""}</div></div>
         <div style="text-align:right">${od?`<span class="chip">📜 ${od}</span>`:""}${no?`<div class="tiny">📰 ${no}</div>`:""}</div></div>`; }).join("")
       || '<div class="empty">'+(ints.length?"Nada coincide.":"La lista de intendentes se carga cuando corre el robot.")+'</div>';
   };
