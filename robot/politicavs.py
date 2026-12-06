@@ -443,6 +443,9 @@ JUDICIAL = [
 ]
 
 
+ORDENANZA = re.compile(r"ordenanza|concejo deliberante|\bhcd\b|concejales|\bconcejal|tasa municipal|presupuesto municipal")
+
+
 def señal_judicial(titulo):
     t = norm(titulo)
     for etiqueta, rx in JUDICIAL:
@@ -588,13 +591,17 @@ def nombre_corto(p):
 
 def consulta(p):
     n = nombre_corto(p)
+    if p.get("tipo") == "intendente":
+        m = p["m"]
+        return (f'"Municipio de {m}" OR "Municipalidad de {m}" OR "Concejo Deliberante de {m}" '
+                f'OR "intendente de {m}" OR "intendenta de {m}" OR "{n}"')
     if p.get("tipo") in ("ejecutivo", "gobernador"):
         return f'"{n}"'
     rol = "(diputado OR diputada)" if p.get("c") == "D" else "(senador OR senadora)"
     return f'"{n}" {rol}'
 
 
-def cargar_noticias(personas, funcionarios):
+def cargar_noticias(personas, funcionarios, intendentes=()):
     previo = leer("noticias.json", {"por": {}, "portada": []})
     estado = leer("robot_estado.json", {"cursor": 0})
     por = previo.get("por", {})
@@ -606,7 +613,12 @@ def cargar_noticias(personas, funcionarios):
     cur = estado.get("cursor", 0) % max(1, len(legs) or 1)
     tanda = legs[cur:cur + TANDA] + (legs[: max(0, cur + TANDA - len(legs))] if legs else [])
     estado["cursor"] = (cur + TANDA) % max(1, len(legs) or 1)
-    lista = todos + tanda
+    ints = sorted(intendentes, key=lambda p: p["id"])
+    tm = int(os.environ.get("POLITICAVS_TANDA_MUNI", "35"))
+    cm = estado.get("cursor_m", 0) % max(1, len(ints) or 1)
+    tanda_m = (ints[cm:cm + tm] + ints[: max(0, cm + tm - len(ints))]) if ints else []
+    estado["cursor_m"] = (cm + tm) % max(1, len(ints) or 1)
+    lista = todos + tanda + tanda_m
     fallos = 0
     for p in lista:
         if fallos >= 8:
@@ -622,6 +634,8 @@ def cargar_noticias(personas, funcionarios):
         viejos = {x["u"]: x for x in por.get(p["id"], [])}
         for it in items:
             it["j"] = señal_judicial(it["t"])
+            if p.get("tipo") == "intendente" and ORDENANZA.search(norm(it["t"])):
+                it["o"] = 1
             viejos[it["u"]] = {**viejos.get(it["u"], {}), **it}
         merged = sorted([x for x in viejos.values() if es_argentina(x)], key=lambda x: x.get("f", ""), reverse=True)[:12]
         por[p["id"]] = merged
@@ -693,17 +707,23 @@ def main():
 
     escribir("resumenes.json", cargar_resumenes(votos))
 
+    if os.environ.get("POLITICAVS_SIN_PROVINCIA") != "1":
+        import provincia
+        provincia.correr(sys.modules[__name__])
+    intendentes = leer("intendentes.json", {"lista": []}).get("lista", [])
+
     noticias_prev = leer("noticias.json", {"por": {}})
     if os.environ.get("POLITICAVS_SIN_NOTICIAS") == "1":
         noticias = noticias_prev
     else:
-        noticias = cargar_noticias(personas, funcionarios)
+        noticias = cargar_noticias(personas, funcionarios, intendentes)
         noticias = decodificar_tanda(noticias, int(os.environ.get("POLITICAVS_LINKS", "250")))
         probar_lector(noticias)
         escribir("noticias.json", noticias)
 
     nombres = {p["id"]: nombre_corto(p) for p in personas.values()}
     nombres.update({f["id"]: nombre_corto(f) for f in funcionarios})
+    nombres.update({f["id"]: nombre_corto(f) + f" ({f['m']})" for f in intendentes})
     escribir("novedades.json", novedades(votos_prev, votos, noticias_prev, noticias, nombres))
     escribir("estado.json", {"actualizado": AHORA, "log": LOG[-60:]})
     return 0
